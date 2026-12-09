@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VR Jenga 3D — WebXR Physics Tower</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background-color: #181412;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    /* Custom styling for Three.js VRButton to match UI */
+    #VRButton {
+      position: fixed !important;
+      bottom: 24px !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      width: auto !important;
+      min-width: 180px !important;
+      padding: 12px 24px !important;
+      border-radius: 9999px !important;
+      background: linear-gradient(135deg, #d97706, #b45309) !important;
+      color: #ffffff !important;
+      font-family: 'Inter', sans-serif !important;
+      font-weight: 600 !important;
+      font-size: 14px !important;
+      letter-spacing: 0.03em !important;
+      border: 1px solid rgba(255, 255, 255, 0.25) !important;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+      opacity: 1 !important;
+      z-index: 50 !important;
+      transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+    }
+    #VRButton:hover {
+      transform: translateX(-50%) scale(1.04) !important;
+      box-shadow: 0 14px 30px -5px rgba(217, 119, 6, 0.45) !important;
+    }
+    .glass-panel {
+      background: rgba(24, 20, 18, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 237, 213, 0.14);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+  </style>
+
+  <!-- Import Map for Three.js, Addons, and Cannon-es -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+        "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Desktop HUD Overlay -->
+  <div id="ui-overlay" class="fixed inset-0 pointer-events-none z-20 flex flex-col justify-between p-4 sm:p-6">
+    <!-- Top Header & Stats -->
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <!-- Title & Score Card -->
+      <div class="glass-panel rounded-2xl p-4 text-amber-50 pointer-events-auto max-w-xs sm:max-w-sm">
+        <div class="flex items-center gap-2.5 mb-2">
+          <div class="w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_10px_#f59e0b]"></div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-amber-100">VR Jenga Tower</h1>
+          <span id="vr-badge" class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
+            Desktop Mode
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 mt-3">
+          <div class="bg-black/35 rounded-xl p-2.5 border border-white/5">
+            <div class="text-[11px] uppercase tracking-wider text-amber-200/60">Blocks Stacked</div>
+            <div id="score-display" class="text-xl sm:text-2xl font-bold text-amber-400 mt-0.5">0</div>
+          </div>
+          <div class="bg-black/35 rounded-xl p-2.5 border border-white/5">
+            <div class="text-[11px] uppercase tracking-wider text-amber-200/60">Tower Status</div>
+            <div id="status-display" class="text-sm sm:text-base font-semibold text-emerald-400 mt-1 flex items-center gap-1.5">
+              <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+              Stable
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3 flex items-center gap-2">
+          <button id="reset-btn" class="flex-1 py-2 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-95 text-white font-semibold text-xs sm:text-sm transition shadow-lg shadow-amber-900/30 flex items-center justify-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Reset Tower
+          </button>
+          <button id="sound-btn" class="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 text-amber-100 text-xs sm:text-sm font-medium transition cursor-pointer" title="Toggle Wood Audio">
+            🔊
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls Help Card (Collapsible on mobile) -->
+      <div class="glass-panel rounded-2xl p-3.5 sm:p-4 text-amber-50 pointer-events-auto max-w-xs text-xs sm:text-[13px]">
+        <div class="flex items-center justify-between gap-4 mb-1.5">
+          <span class="font-semibold text-amber-200 uppercase tracking-wider text-[11px]">Controls Guide</span>
+          <button id="toggle-help-btn" class="text-amber-300/80 hover:text-amber-200 text-xs underline cursor-pointer sm:hidden">Hide</button>
+        </div>
+        <div id="help-content" class="space-y-2 text-amber-100/85 leading-relaxed">
+          <div>
+            <span class="font-semibold text-amber-400">Desktop:</span> Hover a block, <span class="text-white font-medium">Left-Click & Drag</span> to pull/slide. Use <span class="text-white font-medium">Scroll / W & S</span> while holding to push/pull depth. <span class="text-white font-medium">Right-Drag</span> orbits camera.
+          </div>
+          <div class="pt-1 border-t border-white/10">
+            <span class="font-semibold text-amber-400">VR Headset:</span> Aim controller ray at a block, hold <span class="text-white font-medium">Trigger / Squeeze</span> to grab with spring physics, pull out & place on top!
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Toast Message Banner -->
+    <div id="toast-banner" class="self-center glass-panel px-5 py-2.5 rounded-full text-amber-100 text-sm font-medium opacity-0 transition-opacity duration-300 pointer-events-none">
+      Tower Collapsed! Click Reset Tower to play again.
+    </div>
+
+    <!-- Bottom Spacer for VRButton -->
+    <div class="h-12"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { VRButton } from 'three/addons/webxr/VRButton.js';
+    import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+    import * as CANNON from 'cannon-es';
+
+    // =========================================================================
+    // 1. PROCEDURAL WEB AUDIO ENGINE (WOOD CLICKS, SLIDES & COLLAPSE)
+    // =========================================================================
+    class WoodAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.lastCollisionTime = 0;
+        this.lastSlideTime = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) {
+            this.ctx = new AudioContext();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      playWoodImpact(intensity = 0.5) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        if (now - this.lastCollisionTime < 0.035) return; // Rate limit audio voices
+        this.lastCollisionTime = now;
+
+        const clamped = Math.min(Math.max(intensity, 0.05), 1.0);
+        const volume = clamped * 0.35;
+
+        // Resonant hardwood body knock (two bandpass-filtered oscillators + short noise burst)
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        // Slight pitch variation per block impact for natural organic feel
+        const pitchJitter = 0.9 + Math.random() * 0.25;
+        osc1.type = 'triangle';
+        osc1.frequency.setValueAtTime(210 * pitchJitter, now);
+        osc1.frequency.exponentialRampToValueAtTime(85 * pitchJitter, now + 0.065);
+
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(490 * pitchJitter, now);
+        osc2.frequency.exponentialRampToValueAtTime(190 * pitchJitter, now + 0.045);
+
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.09);
+        osc2.stop(now + 0.09);
+      }
+
+      playWoodSlide(speed = 0.3) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        if (now - this.lastSlideTime < 0.09) return;
+        this.lastSlideTime = now;
+
+        const duration = 0.08;
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 650 + Math.random() * 250;
+        filter.Q.value = 3.5;
+
+        const gain = this.ctx.createGain();
+        gain.gain.value = Math.min(speed * 0.08, 0.07);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+    }
+
+    const audioEngine = new WoodAudioEngine();
+
+    // =========================================================================
+    // 2. PROCEDURAL WOOD GRAIN TEXTURE GENERATOR (NO EXTERNAL URLS)
+    // =========================================================================
+    function createWoodTexture(baseHex, grainHex, seed = 1) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Draw organic wood grain streaks and subtle rings
+      ctx.strokeStyle = grainHex;
+      for (let i = 0; i < 160; i++) {
+        const y = (i / 160) * 512;
+        ctx.lineWidth = 0.8 + ((i * 17 + seed * 13) % 3);
+        ctx.globalAlpha = 0.08 + ((i * 29 + seed * 7) % 10) * 0.012;
+
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        for (let x = 0; x <= 512; x += 32) {
+          const wave = Math.sin(x * 0.015 + seed + i * 0.2) * 4;
+          ctx.lineTo(x, y + wave);
+        }
+        ctx.stroke();
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
+    }
+
+    // =========================================================================
+    // 3. SCENE, RENDERER, CAMERA & WEBXR SETUP
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1f1916);
+    scene.fog = new THREE.FogExp2(0x1f1916, 0.065);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.05, 50);
+    // Position camera nicely in front of the tabletop tower
+    camera.position.set(0.45, 1.38, 0.68);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.xr.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    // Add WebXR VRButton
+    const vrButton = VRButton.createButton(renderer);
+    document.body.appendChild(vrButton);
+
+    // Player Rig for VR positioning (places VR headset comfortably facing table)
+    const playerRig = new THREE.Group();
+    playerRig.position.set(0, 0, 0.58);
+    playerRig.add(camera);
+    scene.add(playerRig);
+
+    // OrbitControls for Desktop
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1.04, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 0.35;
+    controls.maxDistance = 2.4;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.update();
+
+    // =========================================================================
+    // 4. COZY ROOM ENVIRONMENT & LIGHTING
+    // =========================================================================
+    const ambientLight = new THREE.HemisphereLight(0xfff1dc, 0x3b281c, 0.85);
+    scene.add(ambientLight);
+
+    const mainLight = new THREE.DirectionalLight(0xffe6c2, 1.85);
+    mainLight.position.set(1.4, 2.8, 1.6);
+    mainLight.castShadow = true;
+    mainLight.shadow.mapSize.width = 2048;
+    mainLight.shadow.mapSize.height = 2048;
+    mainLight.shadow.camera.near = 0.5;
+    mainLight.shadow.camera.far = 6.5;
+    const d = 0.85;
+    mainLight.shadow.camera.left = -d;
+    mainLight.shadow.camera.right = d;
+    mainLight.shadow.camera.top = d;
+    mainLight.shadow.camera.bottom = -d;
+    mainLight.shadow.bias = -0.0005;
+    scene.add(mainLight);
+
+    const rimLight = new THREE.PointLight(0xffb36b, 0.9, 5);
+    rimLight.position.set(-1.3, 1.9, -1.2);
+    scene.add(rimLight);
+
+    // Warm Wooden Table
+    const TABLE_HEIGHT = 0.82;
+    const TABLE_TOP_THICKNESS = 0.06;
+    const tableTexture = createWoodTexture('#5c3a21', '#382010', 7);
+    const tableMaterial = new THREE.MeshStandardMaterial({
+      map: tableTexture,
+      roughness: 0.58,
+      metalness: 0.05
+    });
+
+    const tableTopGeo = new THREE.CylinderGeometry(0.85, 0.85, TABLE_TOP_THICKNESS, 48);
+    const tableTopMesh = new THREE.Mesh(tableTopGeo, tableMaterial);
+    tableTopMesh.position.set(0, TABLE_HEIGHT - TABLE_TOP_THICKNESS / 2, 0);
+    tableTopMesh.receiveShadow = true;
+    tableTopMesh.castShadow = true;
+    scene.add(tableTopMesh);
+
+    // Table pedestal base
+    const pedestalGeo = new THREE.CylinderGeometry(0.12, 0.34, TABLE_HEIGHT - TABLE_TOP_THICKNESS, 24);
+    const pedestalMesh = new THREE.Mesh(pedestalGeo, tableMaterial);
+    pedestalMesh.position.set(0, (TABLE_HEIGHT - TABLE_TOP_THICKNESS) / 2, 0);
+    pedestalMesh.receiveShadow = true;
+    scene.add(pedestalMesh);
+
+    // Cozy Room Floor & Subtle Backdrop Ring
+    const floorGeo = new THREE.CircleGeometry(8, 48);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x261e1a, roughness: 0.9 });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    // Decorative Cozy Lamp Shade overhead
+    const lampGeo = new THREE.ConeGeometry(0.28, 0.18, 24, 1, true);
+    const lampMat = new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      emissive: 0x78350f,
+      emissiveIntensity: 0.45,
+      side: THREE.DoubleSide,
+      roughness: 0.5
+    });
+    const lampMesh = new THREE.Mesh(lampGeo, lampMat);
+    lampMesh.position.set(0, 2.35, 0);
+    scene.add(lampMesh);
+
+    // =========================================================================
+    // 5. CANNON-ES PHYSICS WORLD & JENGA TOWER BUILDER
+    // =========================================================================
+    const world = new CANNON.World();
+    world.gravity.set(0, -9.82, 0);
+    world.broadphase = new CANNON.SAPBroadphase(world);
+    world.allowSleep = true;
+
+    // Physics Materials with realistic hardwood friction
+    const woodPhysMat = new CANNON.Material('wood');
+    const tablePhysMat = new CANNON.Material('table');
+
+    const woodWoodContact = new CANNON.ContactMaterial(woodPhysMat, woodPhysMat, {
+      friction: 0.34,        // Smooth enough to slide out carefully, grippy enough to hold tower
+      restitution: 0.04,
+      contactEquationStiffness: 1e7,
+      contactEquationRelaxation: 3
+    });
+    const woodTableContact = new CANNON.ContactMaterial(woodPhysMat, tablePhysMat, {
+      friction: 0.55,
+      restitution: 0.05
+    });
+    world.addContactMaterial(woodWoodContact);
+    world.addContactMaterial(woodTableContact);
+
+    // Static Physics Body for Table Surface
+    const tableBody = new CANNON.Body({
+      mass: 0,
+      material: tablePhysMat,
+      shape: new CANNON.Cylinder(0.85, 0.85, TABLE_TOP_THICKNESS, 32)
+    });
+    tableBody.position.set(0, TABLE_HEIGHT - TABLE_TOP_THICKNESS / 2, 0);
+    world.addBody(tableBody);
+
+    // Jenga Block Proportions (Real Jenga ratio is 3 : 1 : 0.6)
+    // Scaled to comfortable tabletop VR size (length = 0.21m, width = 0.07m, height = 0.042m)
+    const BLOCK_LENGTH = 0.21;
+    const BLOCK_WIDTH = 0.07;
+    const BLOCK_HEIGHT = 0.042;
+    const NUM_LAYERS = 16; // 16 layers * 3 = 48 blocks
+
+    // Create 3 subtle wood variations for visual realism
+    const blockMaterials = [
+      new THREE.MeshStandardMaterial({
+        map: createWoodTexture('#deb37e', '#b5834b', 11),
+        roughness: 0.48,
+        metalness: 0.02
+      }),
+      new THREE.MeshStandardMaterial({
+        map: createWoodTexture('#d4a36a', '#9e6d38', 23),
+        roughness: 0.52,
+        metalness: 0.02
+      }),
+      new THREE.MeshStandardMaterial({
+        map: createWoodTexture('#e6be8a', '#ba8952', 37),
+        roughness: 0.45,
+        metalness: 0.02
+      })
+    ];
+
+    const hoverMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffd166,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.35,
+      roughness: 0.35
+    });
+
+    const grabbedMaterial = new THREE.MeshStandardMaterial({
+      color: 0x34d399,
+      emissive: 0x059669,
+      emissiveIntensity: 0.42,
+      roughness: 0.3
+    });
+
+    let blocks = [];
+    let score = 0;
+    let towerCollapsed = false;
+    let initialTopY = 0;
+
+    function buildTower() {
+      // Release any active grabs first
+      releaseDesktopGrab();
+      releaseVRGrab(0);
+      releaseVRGrab(1);
+
+      // Remove existing blocks
+      for (const b of blocks) {
+        scene.remove(b.mesh);
+        world.removeBody(b.body);
+      }
+      blocks = [];
+      score = 0;
+      towerCollapsed = false;
+      updateHUD();
+      hideToast();
+
+      const blockGeo = new THREE.BoxGeometry(BLOCK_LENGTH, BLOCK_HEIGHT, BLOCK_WIDTH);
+      // Slight bevel edge lines for crisp block separation
+      const edgesGeo = new THREE.EdgesGeometry(blockGeo);
+      const edgesMat = new THREE.LineBasicMaterial({ color: 0x5c3a1e, transparent: true, opacity: 0.28 });
+
+      const halfExtents = new CANNON.Vec3(BLOCK_LENGTH / 2, BLOCK_HEIGHT / 2, BLOCK_WIDTH / 2);
+      const blockShape = new CANNON.Box(halfExtents);
+
+      const gap = 0.0012; // Tiny breathing room so physics solver settles smoothly
+
+      for (let layer = 0; layer < NUM_LAYERS; layer++) {
+        const isEven = layer % 2 === 0;
+        const y = TABLE_HEIGHT + BLOCK_HEIGHT / 2 + layer * (BLOCK_HEIGHT + 0.0004);
+
+        for (let i = 0; i < 3; i++) {
+          const offset = (i - 1) * (BLOCK_WIDTH + gap);
+          const baseMat = blockMaterials[(layer + i) % blockMaterials.length];
+
+          const mesh = new THREE.Mesh(blockGeo, baseMat);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+
+          const wireframe = new THREE.LineSegments(edgesGeo, edgesMat);
+          mesh.add(wireframe);
+
+          const body = new CANNON.Body({
+            mass: 0.14,
+            material: woodPhysMat,
+            shape: blockShape,
+            linearDamping: 0.15,
+            angularDamping: 0.25,
+            sleepSpeedLimit: 0.15,
+            sleepTimeLimit: 0.6
+          });
+
+          if (isEven) {
+            body.position.set(0, y, offset);
+          } else {
+            body.position.set(offset, y, 0);
+            body.quaternion.setFromEuler(0, Math.PI / 2, 0);
+          }
+
+          mesh.position.copy(body.position);
+          mesh.quaternion.copy(body.quaternion);
+
+          // Listen for wood-on-wood collisions for procedural sound
+          body.addEventListener('collide', (e) => {
+            const impactVelocity = Math.abs(e.contact.getImpactVelocityAlongNormal());
+            if (impactVelocity > 0.35) {
+              audioEngine.playWoodImpact(Math.min(impactVelocity / 3.5, 1.0));
+            }
+          });
+
+          scene.add(mesh);
+          world.addBody(body);
+
+          const blockRecord = {
+            id: `${layer}-${i}`,
+            layer,
+            mesh,
+            body,
+            baseMat,
+            wasExtracted: false,
+            scored: false
+          };
+          mesh.userData.blockRecord = blockRecord;
+          blocks.push(blockRecord);
+        }
+      }
+
+      initialTopY = TABLE_HEIGHT + NUM_LAYERS * BLOCK_HEIGHT;
+    }
+
+    // =========================================================================
+    // 6. FLOATING 3D VR HUD PANEL (VISIBLE INSIDE VR HEADSET)
+    // =========================================================================
+    const vrHudCanvas = document.createElement('canvas');
+    vrHudCanvas.width = 512;
+    vrHudCanvas.height = 256;
+    const vrHudCtx = vrHudCanvas.getContext('2d');
+    const vrHudTexture = new THREE.CanvasTexture(vrHudCanvas);
+    vrHudTexture.colorSpace = THREE.SRGBColorSpace;
+
+    const vrHudGeo = new THREE.PlaneGeometry(0.42, 0.21);
+    const vrHudMat = new THREE.MeshBasicMaterial({
+      map: vrHudTexture,
+      transparent: true,
+      side: THREE.DoubleSide
+    });
+    const vrHudMesh = new THREE.Mesh(vrHudGeo, vrHudMat);
+    vrHudMesh.position.set(-0.46, 1.24, -0.05);
+    vrHudMesh.rotation.y = Math.PI / 5;
+    scene.add(vrHudMesh);
+
+    // 3D Reset Button inside VR
+    const vrResetGeo = new THREE.BoxGeometry(0.22, 0.065, 0.03);
+    const vrResetMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 });
+    const vrResetBtnMesh = new THREE.Mesh(vrResetGeo, vrResetMat);
+    vrResetBtnMesh.position.set(-0.46, 1.08, -0.05);
+    vrResetBtnMesh.rotation.y = Math.PI / 5;
+    vrResetBtnMesh.userData.isResetButton = true;
+    scene.add(vrResetBtnMesh);
+
+    function drawVRHud() {
+      const ctx = vrHudCtx;
+      ctx.clearRect(0, 0, 512, 256);
+
+      // Rounded dark card background
+      ctx.fillStyle = 'rgba(24, 20, 18, 0.88)';
+      ctx.beginPath();
+      ctx.roundRect(8, 8, 496, 240, 28);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'bold 30px Inter, sans-serif';
+      ctx.fillText('VR JENGA TOWER', 34, 56);
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 54px Inter, sans-serif';
+      ctx.fillText(`Stacked: ${score}`, 34, 130);
+
+      ctx.fillStyle = towerCollapsed ? '#f87171' : '#34d399';
+      ctx.font = '600 28px Inter, sans-serif';
+      ctx.fillText(`Status: ${towerCollapsed ? 'COLLAPSED!' : 'STABLE'}`, 34, 185);
+
+      ctx.fillStyle = '#d6d3d1';
+      ctx.font = '20px Inter, sans-serif';
+      ctx.fillText('Aim at orange bar below & pull trigger to Reset', 34, 224);
+
+      vrHudTexture.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 7. DESKTOP MOUSE + KEYBOARD SPRING GRAB SYSTEM
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    let hoveredBlock = null;
+    let desktopGrab = {
+      active: false,
+      block: null,
+      jointBody: new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC }),
+      constraint: null,
+      dragPlane: new THREE.Plane(),
+      grabDistance: 0
+    };
+    world.addBody(desktopGrab.jointBody);
+
+    function getHoveredBlockFromPointer(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const meshes = blocks.map((b) => b.mesh);
+      const hits = raycaster.intersectObjects(meshes, false);
+      return hits.length > 0 ? hits[0] : null;
+    }
+
+    function updateBlockHighlights() {
+      const vr0Block = vrControllers[0]?.grabbedBlock;
+      const vr1Block = vrControllers[1]?.grabbedBlock;
+      const vr0Hover = vrControllers[0]?.hoveredBlock;
+      const vr1Hover = vrControllers[1]?.hoveredBlock;
+
+      for (const b of blocks) {
+        if (desktopGrab.block === b || vr0Block === b || vr1Block === b) {
+          if (b.mesh.material !== grabbedMaterial) b.mesh.material = grabbedMaterial;
+        } else if (hoveredBlock === b || vr0Hover === b || vr1Hover === b) {
+          if (b.mesh.material !== hoverMaterial) b.mesh.material = hoverMaterial;
+        } else {
+          if (b.mesh.material !== b.baseMat) b.mesh.material = b.baseMat;
+        }
+      }
+    }
+
+    function startDesktopGrab(hit) {
+      audioEngine.init();
+      const block = hit.object.userData.blockRecord;
+      if (!block) return;
+
+      // Wake up all blocks gently so physics responds immediately
+      for (const b of blocks) b.body.wakeUp();
+
+      desktopGrab.active = true;
+      desktopGrab.block = block;
+      controls.enabled = false;
+
+      const hitPoint = hit.point;
+      desktopGrab.jointBody.position.set(hitPoint.x, hitPoint.y, hitPoint.z);
+
+      // Create plane facing camera through hit point for intuitive 3D dragging
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      desktopGrab.dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), hitPoint);
+
+      // Local pivot on the block body
+      const worldPoint = new CANNON.Vec3(hitPoint.x, hitPoint.y, hitPoint.z);
+      const localPivot = block.body.pointToLocalFrame(worldPoint);
+
+      // Point-to-point spring-like constraint for smooth sliding
+      desktopGrab.constraint = new CANNON.PointToPointConstraint(
+        block.body,
+        localPivot,
+        desktopGrab.jointBody,
+        new CANNON.Vec3(0, 0, 0),
+        14 // Max force tuned so player can slide blocks smoothly without exploding the tower
+      );
+      world.addConstraint(desktopGrab.constraint);
+      updateBlockHighlights();
+    }
+
+    function moveDesktopGrab(clientX, clientY) {
+      if (!desktopGrab.active) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const intersectPoint = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(desktopGrab.dragPlane, intersectPoint)) {
+        // Prevent dragging block below table surface
+        intersectPoint.y = Math.max(intersectPoint.y, TABLE_HEIGHT + BLOCK_HEIGHT * 0.45);
+        desktopGrab.jointBody.position.set(intersectPoint.x, intersectPoint.y, intersectPoint.z);
+        audioEngine.playWoodSlide(0.4);
+      }
+    }
+
+    function releaseDesktopGrab() {
+      if (!desktopGrab.active) return;
+      if (desktopGrab.constraint) {
+        world.removeConstraint(desktopGrab.constraint);
+        desktopGrab.constraint = null;
+      }
+      desktopGrab.active = false;
+      desktopGrab.block = null;
+      controls.enabled = true;
+      updateBlockHighlights();
+    }
+
+    // Mouse / Pointer Event Listeners
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (renderer.xr.isPresenting) return;
+      if (desktopGrab.active) {
+        moveDesktopGrab(e.clientX, e.clientY);
+      } else {
+        const hit = getHoveredBlockFromPointer(e.clientX, e.clientY);
+        hoveredBlock = hit ? hit.object.userData.blockRecord : null;
+        renderer.domElement.style.cursor = hoveredBlock ? 'grab' : 'default';
+        updateBlockHighlights();
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (renderer.xr.isPresenting) return;
+      if (e.button !== 0) return; // Only Left-Click grabs blocks; Right-Click orbits
+      const hit = getHoveredBlockFromPointer(e.clientX, e.clientY);
+      if (hit) {
+        renderer.domElement.style.cursor = 'grabbing';
+        startDesktopGrab(hit);
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (desktopGrab.active) {
+        releaseDesktopGrab();
+        renderer.domElement.style.cursor = hoveredBlock ? 'grab' : 'default';
+      }
+    });
+
+    // Scroll wheel or W/S keys push/pull grabbed block toward/away from camera!
+    window.addEventListener('wheel', (e) => {
+      if (!desktopGrab.active) return;
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      const delta = e.deltaY * 0.00035;
+      desktopGrab.dragPlane.constant -= delta;
+      desktopGrab.jointBody.position.x += camDir.x * delta;
+      desktopGrab.jointBody.position.y += camDir.y * delta;
+      desktopGrab.jointBody.position.z += camDir.z * delta;
+    }, { passive: true });
+
+    window.addEventListener('keydown', (e) => {
+      if (!desktopGrab.active) return;
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      const step = 0.018;
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
+        desktopGrab.dragPlane.constant -= step;
+        desktopGrab.jointBody.position.x += camDir.x * step;
+        desktopGrab.jointBody.position.z += camDir.z * step;
+      } else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') {
+        desktopGrab.dragPlane.constant += step;
+        desktopGrab.jointBody.position.x -= camDir.x * step;
+        desktopGrab.jointBody.position.z -= camDir.z * step;
+      }
+    });
+
+    // =========================================================================
+    // 8. WEBXR VR CONTROLLERS, RAYCASTING & SPRING GRABBING
+    // =========================================================================
+    const controllerModelFactory = new XRControllerModelFactory();
+    const vrControllers = [];
+
+    function setupVRController(index) {
+      const controller = renderer.xr.getController(index);
+      playerRig.add(controller);
+
+      // Visible laser ray line
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, -1)
+      ]);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0xfbbf24 });
+      const rayLine = new THREE.Line(lineGeo, lineMat);
+      rayLine.scale.z = 1.5;
+      controller.add(rayLine);
+
+      // Small tip sphere at intersection
+      const tipGeo = new THREE.SphereGeometry(0.008, 12, 12);
+      const tipMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+      const tipMesh = new THREE.Mesh(tipGeo, tipMat);
+      tipMesh.visible = false;
+      scene.add(tipMesh);
+
+      // Controller 3D grip model
+      const grip = renderer.xr.getControllerGrip(index);
+      grip.add(controllerModelFactory.createControllerModel(grip));
+      playerRig.add(grip);
+
+      // Kinematic anchor body in Cannon-es for spring attachment
+      const anchorBody = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC });
+      world.addBody(anchorBody);
+
+      const state = {
+        index,
+        controller,
+        rayLine,
+        tipMesh,
+        anchorBody,
+        grabbedBlock: null,
+        hoveredBlock: null,
+        constraint: null,
+        grabDistance: 0
+      };
+
+      const onSelectStart = () => {
+        audioEngine.init();
+        const hit = intersectVRController(state);
+        if (!hit) return;
+
+        // Check if player triggered the 3D VR Reset Button
+        if (hit.object.userData.isResetButton) {
+          buildTower();
+          audioEngine.playWoodImpact(0.8);
+          return;
+        }
+
+        const block = hit.object.userData.blockRecord;
+        if (!block) return;
+
+        for (const b of blocks) b.body.wakeUp();
+
+        state.grabbedBlock = block;
+        state.grabDistance = hit.distance;
+
+        const p = hit.point;
+        state.anchorBody.position.set(p.x, p.y, p.z);
+
+        const localPivot = block.body.pointToLocalFrame(new CANNON.Vec3(p.x, p.y, p.z));
+        state.constraint = new CANNON.PointToPointConstraint(
+          block.body,
+          localPivot,
+          state.anchorBody,
+          new CANNON.Vec3(0, 0, 0),
+          14
+        );
+        world.addConstraint(state.constraint);
+        updateBlockHighlights();
+      };
+
+      const onSelectEnd = () => {
+        releaseVRGrab(index);
+      };
+
+      controller.addEventListener('selectstart', onSelectStart);
+      controller.addEventListener('selectend', onSelectEnd);
+      controller.addEventListener('squeezestart', onSelectStart);
+      controller.addEventListener('squeezeend', onSelectEnd);
+
+      vrControllers[index] = state;
+    }
+
+    function releaseVRGrab(index) {
+      const state = vrControllers[index];
+      if (!state) return;
+      if (state.constraint) {
+        world.removeConstraint(state.constraint);
+        state.constraint = null;
+      }
+      state.grabbedBlock = null;
+      updateBlockHighlights();
+    }
+
+    const tempMatrix = new THREE.Matrix4();
+    const vrRaycaster = new THREE.Raycaster();
+
+    function intersectVRController(state) {
+      tempMatrix.identity().extractRotation(state.controller.matrixWorld);
+      vrRaycaster.ray.origin.setFromMatrixPosition(state.controller.matrixWorld);
+      vrRaycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+
+      const targets = [...blocks.map((b) => b.mesh), vrResetBtnMesh];
+      const hits = vrRaycaster.intersectObjects(targets, false);
+      return hits.length > 0 ? hits[0] : null;
+    }
+
+    function updateVRControllers() {
+      for (const state of vrControllers) {
+        if (!state) continue;
+
+        if (state.grabbedBlock) {
+          // Move kinematic anchor along controller's pointing ray at preserved grabDistance
+          tempMatrix.identity().extractRotation(state.controller.matrixWorld);
+          const origin = new THREE.Vector3().setFromMatrixPosition(state.controller.matrixWorld);
+          const dir = new THREE.Vector3(0, 0, -1).applyMatrix4(tempMatrix);
+          const target = origin.addScaledVector(dir, state.grabDistance);
+
+          target.y = Math.max(target.y, TABLE_HEIGHT + BLOCK_HEIGHT * 0.45);
+          state.anchorBody.position.set(target.x, target.y, target.z);
+          state.rayLine.scale.z = state.grabDistance;
+          state.tipMesh.position.copy(target);
+          state.tipMesh.visible = true;
+          audioEngine.playWoodSlide(0.4);
+        } else {
+          const hit = intersectVRController(state);
+          if (hit) {
+            state.rayLine.scale.z = hit.distance;
+            state.tipMesh.position.copy(hit.point);
+            state.tipMesh.visible = true;
+            state.hoveredBlock = hit.object.userData.blockRecord || null;
+          } else {
+            state.rayLine.scale.z = 1.5;
+            state.tipMesh.visible = false;
+            state.hoveredBlock = null;
+          }
+        }
+      }
+      if (renderer.xr.isPresenting) {
+        updateBlockHighlights();
+      }
+    }
+
+    setupVRController(0);
+    setupVRController(1);
+
+    // Track XR session transitions
+    const vrBadge = document.getElementById('vr-badge');
+    renderer.xr.addEventListener('sessionstart', () => {
+      vrBadge.textContent = 'VR Active';
+      vrBadge.classList.replace('text-amber-300', 'text-emerald-300');
+    });
+    renderer.xr.addEventListener('sessionend', () => {
+      vrBadge.textContent = 'Desktop Mode';
+      vrBadge.classList.replace('text-emerald-300', 'text-amber-300');
+      releaseVRGrab(0);
+      releaseVRGrab(1);
+    });
+
+    // =========================================================================
+    // 9. GAMEPLAY RULES: SCORING, STABILITY & COLLAPSE DETECTION
+    // =========================================================================
+    const scoreDisplay = document.getElementById('score-display');
+    const statusDisplay = document.getElementById('status-display');
+    const toastBanner = document.getElementById('toast-banner');
+
+    function showToast(msg) {
+      toastBanner.textContent = msg;
+      toastBanner.style.opacity = '1';
+    }
+
+    function hideToast() {
+      toastBanner.style.opacity = '0';
+    }
+
+    function updateHUD() {
+      scoreDisplay.textContent = score;
+      if (towerCollapsed) {
+        statusDisplay.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-rose-500"></span> Collapsed`;
+        statusDisplay.className = 'text-sm sm:text-base font-semibold text-rose-400 mt-1 flex items-center gap-1.5';
+      } else {
+        statusDisplay.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span> Stable`;
+        statusDisplay.className = 'text-sm sm:text-base font-semibold text-emerald-400 mt-1 flex items-center gap-1.5';
+      }
+      drawVRHud();
+    }
+
+    function evaluateTowerState() {
+      if (towerCollapsed) return;
+
+      let fallenCount = 0;
+      let currentHighestY = TABLE_HEIGHT;
+
+      for (const b of blocks) {
+        const pos = b.body.position;
+        const radialDist = Math.hypot(pos.x, pos.z);
+
+        // Check if block was pulled out of the tower core
+        if (!b.wasExtracted && radialDist > 0.16 && b.layer < NUM_LAYERS - 1) {
+          b.wasExtracted = true;
+        }
+
+        // Check if an extracted block has been placed cleanly near/on top of the tower
+        const isGrabbed =
+          desktopGrab.block === b ||
+          vrControllers[0]?.grabbedBlock === b ||
+          vrControllers[1]?.grabbedBlock === b;
+
+        if (b.wasExtracted && !b.scored && !isGrabbed && radialDist < 0.14 && pos.y >= currentHighestY - BLOCK_HEIGHT * 0.5) {
+          b.scored = true;
+          score += 1;
+          updateHUD();
+          showToast(`Nice move! +1 Block Stacked (${score})`);
+          setTimeout(() => {
+            if (!towerCollapsed) hideToast();
+          }, 2200);
+        }
+
+        // Track highest stable block
+        if (radialDist < 0.18 && pos.y > currentHighestY) {
+          currentHighestY = pos.y;
+        }
+
+        // Check if block fell onto the table surface or off the table
+        // Ignore the bottom layer (layer 0) which naturally rests on TABLE_HEIGHT
+        if (b.layer > 0 && pos.y < TABLE_HEIGHT + BLOCK_HEIGHT * 0.72) {
+          fallenCount++;
+        }
+      }
+
+      // If 3 or more upper blocks hit the table, the tower has collapsed
+      if (fallenCount >= 3) {
+        towerCollapsed = true;
+        updateHUD();
+        showToast('Tower Collapsed! Click "Reset Tower" to play again.');
+      }
+    }
+
+    // =========================================================================
+    // 10. UI BUTTON HANDLERS & RESIZE HANDLING
+    // =========================================================================
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      audioEngine.init();
+      buildTower();
+      audioEngine.playWoodImpact(0.75);
+    });
+
+    const soundBtn = document.getElementById('sound-btn');
+    soundBtn.addEventListener('click', () => {
+      audioEngine.enabled = !audioEngine.enabled;
+      soundBtn.textContent = audioEngine.enabled ? '🔊' : '🔇';
+      if (audioEngine.enabled) {
+        audioEngine.init();
+        audioEngine.playWoodImpact(0.5);
+      }
+    });
+
+    const toggleHelpBtn = document.getElementById('toggle-help-btn');
+    const helpContent = document.getElementById('help-content');
+    toggleHelpBtn.addEventListener('click', () => {
+      const hidden = helpContent.classList.toggle('hidden');
+      toggleHelpBtn.textContent = hidden ? 'Show' : 'Hide';
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 11. MAIN SIMULATION & RENDER LOOP
+    // =========================================================================
+    let lastTime = performance.now();
+    let frameCounter = 0;
+
+    function animate() {
+      const now = performance.now();
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      // Step physics with substeps for rock-solid stacking stability
+      world.step(1 / 60, dt, 4);
+
+      // Sync Three.js meshes with Cannon-es rigid bodies
+      for (const b of blocks) {
+        b.mesh.position.copy(b.body.position);
+        b.mesh.quaternion.copy(b.body.quaternion);
+      }
+
+      if (renderer.xr.isPresenting) {
+        updateVRControllers();
+      } else {
+        controls.update();
+      }
+
+      frameCounter++;
+      if (frameCounter % 10 === 0) {
+        evaluateTowerState();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      buildTower();
+      renderer.setAnimationLoop(animate);
+    };
+  </script>
+</body>
+</html>
