@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VR Jenga 3D — WebXR Physics Tower</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>VR Jenga 3D — WebXR Hand & Controller Physics</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     * {
       box-sizing: border-box;
@@ -19,7 +19,7 @@
       height: 100%;
       overflow: hidden;
       font-family: 'Inter', sans-serif;
-      background-color: #181412;
+      background-color: #161210;
     }
     #canvas-container {
       position: fixed;
@@ -28,42 +28,16 @@
       height: 100%;
       z-index: 1;
     }
-    /* Custom styling for Three.js VRButton to match UI */
-    #VRButton {
-      position: fixed !important;
-      bottom: 24px !important;
-      left: 50% !important;
-      transform: translateX(-50%) !important;
-      width: auto !important;
-      min-width: 180px !important;
-      padding: 12px 24px !important;
-      border-radius: 9999px !important;
-      background: linear-gradient(135deg, #d97706, #b45309) !important;
-      color: #ffffff !important;
-      font-family: 'Inter', sans-serif !important;
-      font-weight: 600 !important;
-      font-size: 14px !important;
-      letter-spacing: 0.03em !important;
-      border: 1px solid rgba(255, 255, 255, 0.25) !important;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
-      opacity: 1 !important;
-      z-index: 50 !important;
-      transition: transform 0.15s ease, box-shadow 0.15s ease !important;
-    }
-    #VRButton:hover {
-      transform: translateX(-50%) scale(1.04) !important;
-      box-shadow: 0 14px 30px -5px rgba(217, 119, 6, 0.45) !important;
-    }
     .glass-panel {
-      background: rgba(24, 20, 18, 0.78);
+      background: rgba(22, 18, 16, 0.84);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 237, 213, 0.14);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(251, 191, 36, 0.22);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
     }
   </style>
 
-  <!-- Import Map for Three.js, Addons, and Cannon-es -->
+  <!-- Clean ES Module Import Map -->
   <script type="importmap">
     {
       "imports": {
@@ -77,28 +51,30 @@
 <body>
   <div id="canvas-container"></div>
 
-  <!-- Desktop HUD Overlay -->
+  <!-- Desktop & Headset Browser Pre-Launch Overlay -->
   <div id="ui-overlay" class="fixed inset-0 pointer-events-none z-20 flex flex-col justify-between p-4 sm:p-6">
-    <!-- Top Header & Stats -->
+    <!-- Top Bar: Scoreboard & WebXR Diagnostics -->
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <!-- Title & Score Card -->
+      <!-- Left: Game Stats & Controls -->
       <div class="glass-panel rounded-2xl p-4 text-amber-50 pointer-events-auto max-w-xs sm:max-w-sm">
-        <div class="flex items-center gap-2.5 mb-2">
-          <div class="w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_10px_#f59e0b]"></div>
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-amber-100">VR Jenga Tower</h1>
-          <span id="vr-badge" class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
-            Desktop Mode
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_10px_#f59e0b]"></span>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-amber-100">VR Jenga 3D</h1>
+          </div>
+          <span id="vr-state-badge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
+            Checking XR...
           </span>
         </div>
 
         <div class="grid grid-cols-2 gap-2.5 mt-3">
-          <div class="bg-black/35 rounded-xl p-2.5 border border-white/5">
-            <div class="text-[11px] uppercase tracking-wider text-amber-200/60">Blocks Stacked</div>
-            <div id="score-display" class="text-xl sm:text-2xl font-bold text-amber-400 mt-0.5">0</div>
+          <div class="bg-black/40 rounded-xl p-2.5 border border-white/10">
+            <div class="text-[10px] uppercase tracking-wider text-amber-200/60">Blocks Stacked</div>
+            <div id="score-display" class="text-xl sm:text-2xl font-extrabold text-amber-400 mt-0.5">0</div>
           </div>
-          <div class="bg-black/35 rounded-xl p-2.5 border border-white/5">
-            <div class="text-[11px] uppercase tracking-wider text-amber-200/60">Tower Status</div>
-            <div id="status-display" class="text-sm sm:text-base font-semibold text-emerald-400 mt-1 flex items-center gap-1.5">
+          <div class="bg-black/40 rounded-xl p-2.5 border border-white/10">
+            <div class="text-[10px] uppercase tracking-wider text-amber-200/60">Tower Status</div>
+            <div id="status-display" class="text-sm sm:text-base font-bold text-emerald-400 mt-1 flex items-center gap-1.5">
               <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
               Stable
             </div>
@@ -106,53 +82,68 @@
         </div>
 
         <div class="mt-3 flex items-center gap-2">
-          <button id="reset-btn" class="flex-1 py-2 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-95 text-white font-semibold text-xs sm:text-sm transition shadow-lg shadow-amber-900/30 flex items-center justify-center gap-1.5 cursor-pointer">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <button id="reset-btn" class="flex-1 py-2.5 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-95 text-white font-bold text-xs sm:text-sm transition shadow-lg shadow-amber-950/50 flex items-center justify-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
             Reset Tower
           </button>
-          <button id="sound-btn" class="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 text-amber-100 text-xs sm:text-sm font-medium transition cursor-pointer" title="Toggle Wood Audio">
+          <button id="sound-btn" class="py-2.5 px-3.5 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 text-amber-100 text-xs sm:text-sm font-semibold transition cursor-pointer" title="Toggle Wood Sound Effects">
             🔊
           </button>
         </div>
+
+        <!-- Diagnostic Banner for WebXR Headset Troubleshooting -->
+        <div id="xr-diagnostic-box" class="mt-3 p-2.5 rounded-xl bg-black/50 border border-amber-500/25 text-[11px] text-amber-100/85 leading-snug">
+          Initializing WebXR subsystem...
+        </div>
       </div>
 
-      <!-- Controls Help Card (Collapsible on mobile) -->
-      <div class="glass-panel rounded-2xl p-3.5 sm:p-4 text-amber-50 pointer-events-auto max-w-xs text-xs sm:text-[13px]">
+      <!-- Right: VR Hands, Controllers & Desktop Guide -->
+      <div class="glass-panel rounded-2xl p-3.5 sm:p-4 text-amber-50 pointer-events-auto max-w-xs text-xs">
         <div class="flex items-center justify-between gap-4 mb-1.5">
-          <span class="font-semibold text-amber-200 uppercase tracking-wider text-[11px]">Controls Guide</span>
-          <button id="toggle-help-btn" class="text-amber-300/80 hover:text-amber-200 text-xs underline cursor-pointer sm:hidden">Hide</button>
+          <span class="font-bold text-amber-300 uppercase tracking-wider text-[11px]">How To Play</span>
+          <button id="toggle-help-btn" class="text-amber-300 hover:text-amber-200 text-xs underline cursor-pointer sm:hidden">Hide</button>
         </div>
         <div id="help-content" class="space-y-2 text-amber-100/85 leading-relaxed">
           <div>
-            <span class="font-semibold text-amber-400">Desktop:</span> Hover a block, <span class="text-white font-medium">Left-Click & Drag</span> to pull/slide. Use <span class="text-white font-medium">Scroll / W & S</span> while holding to push/pull depth. <span class="text-white font-medium">Right-Drag</span> orbits camera.
+            <span class="font-bold text-emerald-400">VR Bare Hands:</span> Reach into the pre-stacked tower. <span class="text-white font-semibold">Pinch Thumb + Index</span> to grab & slide any block, or <span class="text-white font-semibold">poke</span> loose blocks with your fingertip!
           </div>
           <div class="pt-1 border-t border-white/10">
-            <span class="font-semibold text-amber-400">VR Headset:</span> Aim controller ray at a block, hold <span class="text-white font-medium">Trigger / Squeeze</span> to grab with spring physics, pull out & place on top!
+            <span class="font-bold text-amber-400">VR Controllers:</span> Aim laser or touch block, hold <span class="text-white font-semibold">Trigger / Grip</span> to grab, use <span class="text-white font-semibold">Thumbstick</span> to push/pull depth.
+          </div>
+          <div class="pt-1 border-t border-white/10">
+            <span class="font-bold text-sky-400">Desktop:</span> <span class="text-white font-semibold">Left-Drag</span> blocks, <span class="text-white font-semibold">Scroll / W & S</span> for depth, <span class="text-white font-semibold">Right-Drag</span> to orbit.
           </div>
         </div>
       </div>
     </div>
 
     <!-- Center Toast Message Banner -->
-    <div id="toast-banner" class="self-center glass-panel px-5 py-2.5 rounded-full text-amber-100 text-sm font-medium opacity-0 transition-opacity duration-300 pointer-events-none">
-      Tower Collapsed! Click Reset Tower to play again.
+    <div id="toast-banner" class="self-center glass-panel px-5 py-2.5 rounded-full text-amber-100 text-sm font-semibold opacity-0 transition-opacity duration-300 pointer-events-none">
+      Tower Collapsed! Press Reset Tower to play again.
     </div>
 
-    <!-- Bottom Spacer for VRButton -->
-    <div class="h-12"></div>
+    <!-- Bottom Center: Large Unmistakable ENTER VR Launch Button -->
+    <div class="flex flex-col items-center justify-center pb-2 pointer-events-auto">
+      <button id="enter-vr-btn" class="px-8 py-4 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-white font-extrabold text-base sm:text-lg tracking-wide shadow-[0_12px_35px_rgba(245,158,11,0.5)] border-2 border-amber-200/40 flex items-center gap-3 transition cursor-pointer">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+        </svg>
+        <span id="enter-vr-label">ENTER VR HEADSET</span>
+      </button>
+    </div>
   </div>
 
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { VRButton } from 'three/addons/webxr/VRButton.js';
     import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+    import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
     import * as CANNON from 'cannon-es';
 
     // =========================================================================
-    // 1. PROCEDURAL WEB AUDIO ENGINE (WOOD CLICKS, SLIDES & COLLAPSE)
+    // 1. PROCEDURAL WEB AUDIO ENGINE (WOOD CLICKS, SLIDES & UI CHIMES)
     // =========================================================================
     class WoodAudioEngine {
       constructor() {
@@ -164,10 +155,8 @@
 
       init() {
         if (!this.ctx) {
-          const AudioContext = window.AudioContext || window.webkitAudioContext;
-          if (AudioContext) {
-            this.ctx = new AudioContext();
-          }
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
         }
         if (this.ctx && this.ctx.state === 'suspended') {
           this.ctx.resume().catch(() => {});
@@ -180,26 +169,24 @@
         if (!this.ctx) return;
 
         const now = this.ctx.currentTime;
-        if (now - this.lastCollisionTime < 0.035) return; // Rate limit audio voices
+        if (now - this.lastCollisionTime < 0.035) return;
         this.lastCollisionTime = now;
 
         const clamped = Math.min(Math.max(intensity, 0.05), 1.0);
-        const volume = clamped * 0.35;
+        const volume = clamped * 0.34;
+        const pitchJitter = 0.9 + Math.random() * 0.24;
 
-        // Resonant hardwood body knock (two bandpass-filtered oscillators + short noise burst)
         const osc1 = this.ctx.createOscillator();
         const osc2 = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
 
-        // Slight pitch variation per block impact for natural organic feel
-        const pitchJitter = 0.9 + Math.random() * 0.25;
         osc1.type = 'triangle';
-        osc1.frequency.setValueAtTime(210 * pitchJitter, now);
-        osc1.frequency.exponentialRampToValueAtTime(85 * pitchJitter, now + 0.065);
+        osc1.frequency.setValueAtTime(215 * pitchJitter, now);
+        osc1.frequency.exponentialRampToValueAtTime(84 * pitchJitter, now + 0.065);
 
         osc2.type = 'sine';
-        osc2.frequency.setValueAtTime(490 * pitchJitter, now);
-        osc2.frequency.exponentialRampToValueAtTime(190 * pitchJitter, now + 0.045);
+        osc2.frequency.setValueAtTime(495 * pitchJitter, now);
+        osc2.frequency.exponentialRampToValueAtTime(185 * pitchJitter, now + 0.045);
 
         gain.gain.setValueAtTime(volume, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
@@ -214,16 +201,16 @@
         osc2.stop(now + 0.09);
       }
 
-      playWoodSlide(speed = 0.3) {
+      playWoodSlide(speed = 0.35) {
         if (!this.enabled) return;
         this.init();
         if (!this.ctx) return;
 
         const now = this.ctx.currentTime;
-        if (now - this.lastSlideTime < 0.09) return;
+        if (now - this.lastSlideTime < 0.095) return;
         this.lastSlideTime = now;
 
-        const duration = 0.08;
+        const duration = 0.075;
         const bufferSize = Math.floor(this.ctx.sampleRate * duration);
         const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
         const data = buffer.getChannelData(0);
@@ -236,11 +223,11 @@
 
         const filter = this.ctx.createBiquadFilter();
         filter.type = 'bandpass';
-        filter.frequency.value = 650 + Math.random() * 250;
+        filter.frequency.value = 640 + Math.random() * 240;
         filter.Q.value = 3.5;
 
         const gain = this.ctx.createGain();
-        gain.gain.value = Math.min(speed * 0.08, 0.07);
+        gain.gain.value = Math.min(speed * 0.07, 0.065);
 
         noise.connect(filter);
         filter.connect(gain);
@@ -252,7 +239,7 @@
     const audioEngine = new WoodAudioEngine();
 
     // =========================================================================
-    // 2. PROCEDURAL WOOD GRAIN TEXTURE GENERATOR (NO EXTERNAL URLS)
+    // 2. PROCEDURAL WOOD GRAIN TEXTURE GENERATOR (100% SELF-CONTAINED)
     // =========================================================================
     function createWoodTexture(baseHex, grainHex, seed = 1) {
       const canvas = document.createElement('canvas');
@@ -263,7 +250,6 @@
       ctx.fillStyle = baseHex;
       ctx.fillRect(0, 0, 512, 512);
 
-      // Draw organic wood grain streaks and subtle rings
       ctx.strokeStyle = grainHex;
       for (let i = 0; i < 160; i++) {
         const y = (i / 160) * 512;
@@ -287,60 +273,161 @@
     }
 
     // =========================================================================
-    // 3. SCENE, RENDERER, CAMERA & WEBXR SETUP
+    // 3. THREE.JS SCENE, RENDERER, CAMERA & WEBXR REFERENCE SPACE SETUP
     // =========================================================================
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x1f1916);
-    scene.fog = new THREE.FogExp2(0x1f1916, 0.065);
+    scene.background = new THREE.Color(0x1b1613);
+    scene.fog = new THREE.FogExp2(0x1b1613, 0.055);
 
-    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.05, 50);
-    // Position camera nicely in front of the tabletop tower
-    camera.position.set(0.45, 1.38, 0.68);
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.03, 50);
+    // Desktop starting view angled nicely toward the pre-stacked tower
+    camera.position.set(0.36, 1.34, 0.16);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.15;
+
+    // Critical WebXR Configuration
     renderer.xr.enabled = true;
+    renderer.xr.setReferenceSpaceType('local-floor');
     container.appendChild(renderer.domElement);
 
-    // Add WebXR VRButton
-    const vrButton = VRButton.createButton(renderer);
-    document.body.appendChild(vrButton);
+    // Table & Tower Anchor Position in Real-World Floor Space (local-floor)
+    // Player stands/sits at (0, 0, 0) facing -Z; tower sits right at comfortable reach z = -0.48m
+    const TABLE_X = 0.0;
+    const TABLE_Z = -0.48;
+    const TABLE_HEIGHT = 0.82;
+    const TABLE_TOP_THICKNESS = 0.06;
 
-    // Player Rig for VR positioning (places VR headset comfortably facing table)
-    const playerRig = new THREE.Group();
-    playerRig.position.set(0, 0, 0.58);
-    playerRig.add(camera);
-    scene.add(playerRig);
-
-    // OrbitControls for Desktop
+    // Desktop OrbitControls focused directly on the pre-stacked tower
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 1.04, 0);
+    controls.target.set(TABLE_X, TABLE_HEIGHT + 0.32, TABLE_Z);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
-    controls.minDistance = 0.35;
-    controls.maxDistance = 2.4;
+    controls.minDistance = 0.32;
+    controls.maxDistance = 2.2;
     controls.maxPolarAngle = Math.PI * 0.49;
     controls.update();
 
     // =========================================================================
-    // 4. COZY ROOM ENVIRONMENT & LIGHTING
+    // 4. WEBXR SESSION MANAGER & HEADSET DIAGNOSTICS
     // =========================================================================
-    const ambientLight = new THREE.HemisphereLight(0xfff1dc, 0x3b281c, 0.85);
+    const enterVrBtn = document.getElementById('enter-vr-btn');
+    const enterVrLabel = document.getElementById('enter-vr-label');
+    const vrStateBadge = document.getElementById('vr-state-badge');
+    const xrDiagnosticBox = document.getElementById('xr-diagnostic-box');
+
+    let currentXRSession = null;
+    let xrSupported = false;
+
+    async function checkWebXRSupport() {
+      const isSecure = window.isSecureContext;
+      const inIframe = window.self !== window.top;
+
+      if (!('xr' in navigator)) {
+        vrStateBadge.textContent = 'No WebXR API';
+        vrStateBadge.className = 'text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30';
+        xrDiagnosticBox.innerHTML = `<strong class="text-rose-300">Desktop Mode Active:</strong> <code>navigator.xr</code> not detected in this browser. Open this page in Meta Quest Browser / Pico Browser over HTTPS to enter VR.`;
+        enterVrLabel.textContent = 'VR NOT DETECTED (DESKTOP MODE)';
+        return;
+      }
+
+      try {
+        xrSupported = await navigator.xr.isSessionSupported('immersive-vr');
+        if (xrSupported) {
+          vrStateBadge.textContent = 'VR Headset Ready';
+          vrStateBadge.className = 'text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+          xrDiagnosticBox.innerHTML = `<strong class="text-emerald-300">WebXR Headset Ready!</strong> Click <strong>ENTER VR HEADSET</strong> below. Supports Bare-Hand Pinching & VR Controllers.`;
+          enterVrLabel.textContent = 'ENTER VR HEADSET';
+        } else {
+          vrStateBadge.textContent = 'Desktop Preview';
+          vrStateBadge.className = 'text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30';
+          let hint = !isSecure
+            ? 'WebXR requires HTTPS (secure context).'
+            : inIframe
+              ? 'If inside an embedded preview iframe on Quest, open in a standalone browser tab for WebXR permission.'
+              : 'Connect a VR headset or open in Quest Browser to launch immersive VR.';
+          xrDiagnosticBox.innerHTML = `<strong class="text-amber-300">Desktop Mode:</strong> ${hint}`;
+          enterVrLabel.textContent = 'TRY ENTER VR';
+        }
+      } catch (err) {
+        xrDiagnosticBox.innerHTML = `<strong class="text-amber-300">WebXR Check:</strong> ${err.message}`;
+      }
+    }
+
+    async function launchVRSession() {
+      audioEngine.init();
+
+      if (currentXRSession) {
+        await currentXRSession.end().catch(() => {});
+        return;
+      }
+
+      if (!('xr' in navigator)) {
+        showToast('WebXR not available in this browser — play with Mouse/Touch!');
+        setTimeout(hideToast, 3200);
+        return;
+      }
+
+      try {
+        // Request immersive-vr with optionalFeatures so headsets with OR without hand-tracking always succeed
+        const sessionInit = {
+          optionalFeatures: [
+            'local-floor',
+            'bounded-floor',
+            'hand-tracking',
+            'layers'
+          ]
+        };
+        const session = await navigator.xr.requestSession('immersive-vr', sessionInit);
+        currentXRSession = session;
+
+        session.addEventListener('end', () => {
+          currentXRSession = null;
+          vrStateBadge.textContent = 'VR Headset Ready';
+          enterVrLabel.textContent = 'ENTER VR HEADSET';
+          releaseVRGrab(0);
+          releaseVRGrab(1);
+          releaseHandPinch(0);
+          releaseHandPinch(1);
+        });
+
+        await renderer.xr.setSession(session);
+        vrStateBadge.textContent = 'VR Active';
+        enterVrLabel.textContent = 'EXIT VR';
+        audioEngine.playWoodImpact(0.7);
+      } catch (err) {
+        console.error('Failed to start WebXR session:', err);
+        xrDiagnosticBox.innerHTML = `<strong class="text-rose-300">VR Launch Blocked:</strong> ${err.message}. Ensure headset is awake and page is opened directly (not blocked by iframe permissions).`;
+        showToast(`VR Launch Error: ${err.message}`);
+        setTimeout(hideToast, 4000);
+      }
+    }
+
+    enterVrBtn.addEventListener('click', launchVRSession);
+    checkWebXRSupport();
+
+    // =========================================================================
+    // 5. COZY ROOM ENVIRONMENT & LIGHTING
+    // =========================================================================
+    const ambientLight = new THREE.HemisphereLight(0xfff3e0, 0x3b271b, 0.9);
     scene.add(ambientLight);
 
-    const mainLight = new THREE.DirectionalLight(0xffe6c2, 1.85);
-    mainLight.position.set(1.4, 2.8, 1.6);
+    const mainLight = new THREE.DirectionalLight(0xffe6c2, 1.9);
+    mainLight.position.set(1.2, 2.7, 1.1);
     mainLight.castShadow = true;
     mainLight.shadow.mapSize.width = 2048;
     mainLight.shadow.mapSize.height = 2048;
-    mainLight.shadow.camera.near = 0.5;
-    mainLight.shadow.camera.far = 6.5;
+    mainLight.shadow.camera.near = 0.4;
+    mainLight.shadow.camera.far = 6.0;
     const d = 0.85;
     mainLight.shadow.camera.left = -d;
     mainLight.shadow.camera.right = d;
@@ -349,44 +436,53 @@
     mainLight.shadow.bias = -0.0005;
     scene.add(mainLight);
 
-    const rimLight = new THREE.PointLight(0xffb36b, 0.9, 5);
-    rimLight.position.set(-1.3, 1.9, -1.2);
+    const rimLight = new THREE.PointLight(0xffb36b, 0.95, 5);
+    rimLight.position.set(-1.2, 1.85, -1.6);
     scene.add(rimLight);
 
-    // Warm Wooden Table
-    const TABLE_HEIGHT = 0.82;
-    const TABLE_TOP_THICKNESS = 0.06;
+    // Warm Wooden Pedestal Table at (TABLE_X, TABLE_HEIGHT, TABLE_Z)
     const tableTexture = createWoodTexture('#5c3a21', '#382010', 7);
     const tableMaterial = new THREE.MeshStandardMaterial({
       map: tableTexture,
-      roughness: 0.58,
+      roughness: 0.56,
       metalness: 0.05
     });
 
-    const tableTopGeo = new THREE.CylinderGeometry(0.85, 0.85, TABLE_TOP_THICKNESS, 48);
+    const tableTopGeo = new THREE.CylinderGeometry(0.62, 0.62, TABLE_TOP_THICKNESS, 48);
     const tableTopMesh = new THREE.Mesh(tableTopGeo, tableMaterial);
-    tableTopMesh.position.set(0, TABLE_HEIGHT - TABLE_TOP_THICKNESS / 2, 0);
+    tableTopMesh.position.set(TABLE_X, TABLE_HEIGHT - TABLE_TOP_THICKNESS / 2, TABLE_Z);
     tableTopMesh.receiveShadow = true;
     tableTopMesh.castShadow = true;
     scene.add(tableTopMesh);
 
-    // Table pedestal base
-    const pedestalGeo = new THREE.CylinderGeometry(0.12, 0.34, TABLE_HEIGHT - TABLE_TOP_THICKNESS, 24);
+    const pedestalGeo = new THREE.CylinderGeometry(0.11, 0.28, TABLE_HEIGHT - TABLE_TOP_THICKNESS, 24);
     const pedestalMesh = new THREE.Mesh(pedestalGeo, tableMaterial);
-    pedestalMesh.position.set(0, (TABLE_HEIGHT - TABLE_TOP_THICKNESS) / 2, 0);
+    pedestalMesh.position.set(TABLE_X, (TABLE_HEIGHT - TABLE_TOP_THICKNESS) / 2, TABLE_Z);
     pedestalMesh.receiveShadow = true;
     scene.add(pedestalMesh);
 
-    // Cozy Room Floor & Subtle Backdrop Ring
+    // Room Floor with subtle play-space ring
     const floorGeo = new THREE.CircleGeometry(8, 48);
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x261e1a, roughness: 0.9 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x221b17, roughness: 0.92 });
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.receiveShadow = true;
     scene.add(floorMesh);
 
-    // Decorative Cozy Lamp Shade overhead
-    const lampGeo = new THREE.ConeGeometry(0.28, 0.18, 24, 1, true);
+    const playRingGeo = new THREE.RingGeometry(0.92, 0.95, 64);
+    const playRingMat = new THREE.MeshBasicMaterial({
+      color: 0xd97706,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide
+    });
+    const playRingMesh = new THREE.Mesh(playRingGeo, playRingMat);
+    playRingMesh.rotation.x = -Math.PI / 2;
+    playRingMesh.position.y = 0.002;
+    scene.add(playRingMesh);
+
+    // Overhead Pendant Lamp
+    const lampGeo = new THREE.ConeGeometry(0.26, 0.17, 24, 1, true);
     const lampMat = new THREE.MeshStandardMaterial({
       color: 0xd97706,
       emissive: 0x78350f,
@@ -395,51 +491,59 @@
       roughness: 0.5
     });
     const lampMesh = new THREE.Mesh(lampGeo, lampMat);
-    lampMesh.position.set(0, 2.35, 0);
+    lampMesh.position.set(TABLE_X, 2.32, TABLE_Z);
     scene.add(lampMesh);
 
     // =========================================================================
-    // 5. CANNON-ES PHYSICS WORLD & JENGA TOWER BUILDER
+    // 6. CANNON-ES PHYSICS WORLD & PRE-STACKED 48-BLOCK JENGA TOWER
     // =========================================================================
     const world = new CANNON.World();
     world.gravity.set(0, -9.82, 0);
     world.broadphase = new CANNON.SAPBroadphase(world);
     world.allowSleep = true;
+    world.solver.iterations = 24;
+    world.solver.tolerance = 0.0001;
 
-    // Physics Materials with realistic hardwood friction
     const woodPhysMat = new CANNON.Material('wood');
     const tablePhysMat = new CANNON.Material('table');
+    const handPhysMat = new CANNON.Material('hand');
 
     const woodWoodContact = new CANNON.ContactMaterial(woodPhysMat, woodPhysMat, {
-      friction: 0.34,        // Smooth enough to slide out carefully, grippy enough to hold tower
-      restitution: 0.04,
-      contactEquationStiffness: 1e7,
+      friction: 0.34,
+      restitution: 0.02,
+      contactEquationStiffness: 1.2e7,
       contactEquationRelaxation: 3
     });
     const woodTableContact = new CANNON.ContactMaterial(woodPhysMat, tablePhysMat, {
-      friction: 0.55,
+      friction: 0.58,
+      restitution: 0.02,
+      contactEquationStiffness: 1.2e7,
+      contactEquationRelaxation: 3
+    });
+    const woodHandContact = new CANNON.ContactMaterial(woodPhysMat, handPhysMat, {
+      friction: 0.65,
       restitution: 0.05
     });
+
     world.addContactMaterial(woodWoodContact);
     world.addContactMaterial(woodTableContact);
+    world.addContactMaterial(woodHandContact);
 
     // Static Physics Body for Table Surface
     const tableBody = new CANNON.Body({
       mass: 0,
       material: tablePhysMat,
-      shape: new CANNON.Cylinder(0.85, 0.85, TABLE_TOP_THICKNESS, 32)
+      shape: new CANNON.Cylinder(0.62, 0.62, TABLE_TOP_THICKNESS, 32)
     });
-    tableBody.position.set(0, TABLE_HEIGHT - TABLE_TOP_THICKNESS / 2, 0);
+    tableBody.position.set(TABLE_X, TABLE_HEIGHT - TABLE_TOP_THICKNESS / 2, TABLE_Z);
     world.addBody(tableBody);
 
-    // Jenga Block Proportions (Real Jenga ratio is 3 : 1 : 0.6)
-    // Scaled to comfortable tabletop VR size (length = 0.21m, width = 0.07m, height = 0.042m)
+    // Real Jenga Block Proportions (3 : 1 : 0.6) at comfortable hand scale
     const BLOCK_LENGTH = 0.21;
     const BLOCK_WIDTH = 0.07;
     const BLOCK_HEIGHT = 0.042;
-    const NUM_LAYERS = 16; // 16 layers * 3 = 48 blocks
+    const NUM_LAYERS = 16; // 16 layers x 3 blocks = 48 blocks pre-stacked
 
-    // Create 3 subtle wood variations for visual realism
     const blockMaterials = [
       new THREE.MeshStandardMaterial({
         map: createWoodTexture('#deb37e', '#b5834b', 11),
@@ -468,22 +572,21 @@
     const grabbedMaterial = new THREE.MeshStandardMaterial({
       color: 0x34d399,
       emissive: 0x059669,
-      emissiveIntensity: 0.42,
+      emissiveIntensity: 0.45,
       roughness: 0.3
     });
 
     let blocks = [];
     let score = 0;
     let towerCollapsed = false;
-    let initialTopY = 0;
 
     function buildTower() {
-      // Release any active grabs first
       releaseDesktopGrab();
       releaseVRGrab(0);
       releaseVRGrab(1);
+      releaseHandPinch(0);
+      releaseHandPinch(1);
 
-      // Remove existing blocks
       for (const b of blocks) {
         scene.remove(b.mesh);
         world.removeBody(b.body);
@@ -495,18 +598,18 @@
       hideToast();
 
       const blockGeo = new THREE.BoxGeometry(BLOCK_LENGTH, BLOCK_HEIGHT, BLOCK_WIDTH);
-      // Slight bevel edge lines for crisp block separation
       const edgesGeo = new THREE.EdgesGeometry(blockGeo);
-      const edgesMat = new THREE.LineBasicMaterial({ color: 0x5c3a1e, transparent: true, opacity: 0.28 });
+      const edgesMat = new THREE.LineBasicMaterial({ color: 0x5c3a1e, transparent: true, opacity: 0.3 });
 
       const halfExtents = new CANNON.Vec3(BLOCK_LENGTH / 2, BLOCK_HEIGHT / 2, BLOCK_WIDTH / 2);
       const blockShape = new CANNON.Box(halfExtents);
 
-      const gap = 0.0012; // Tiny breathing room so physics solver settles smoothly
+      const gap = 0.0014; // Tiny breathing clearance so blocks slide cleanly without wedging
 
       for (let layer = 0; layer < NUM_LAYERS; layer++) {
         const isEven = layer % 2 === 0;
-        const y = TABLE_HEIGHT + BLOCK_HEIGHT / 2 + layer * (BLOCK_HEIGHT + 0.0004);
+        // Flush vertical stacking so blocks spawn resting directly on each other
+        const y = TABLE_HEIGHT + BLOCK_HEIGHT / 2 + layer * BLOCK_HEIGHT;
 
         for (let i = 0; i < 3; i++) {
           const offset = (i - 1) * (BLOCK_WIDTH + gap);
@@ -515,35 +618,32 @@
           const mesh = new THREE.Mesh(blockGeo, baseMat);
           mesh.castShadow = true;
           mesh.receiveShadow = true;
-
-          const wireframe = new THREE.LineSegments(edgesGeo, edgesMat);
-          mesh.add(wireframe);
+          mesh.add(new THREE.LineSegments(edgesGeo, edgesMat));
 
           const body = new CANNON.Body({
             mass: 0.14,
             material: woodPhysMat,
             shape: blockShape,
-            linearDamping: 0.15,
-            angularDamping: 0.25,
-            sleepSpeedLimit: 0.15,
-            sleepTimeLimit: 0.6
+            linearDamping: 0.16,
+            angularDamping: 0.28,
+            sleepSpeedLimit: 0.14,
+            sleepTimeLimit: 0.5
           });
 
           if (isEven) {
-            body.position.set(0, y, offset);
+            body.position.set(TABLE_X, y, TABLE_Z + offset);
           } else {
-            body.position.set(offset, y, 0);
+            body.position.set(TABLE_X + offset, y, TABLE_Z);
             body.quaternion.setFromEuler(0, Math.PI / 2, 0);
           }
 
           mesh.position.copy(body.position);
           mesh.quaternion.copy(body.quaternion);
 
-          // Listen for wood-on-wood collisions for procedural sound
           body.addEventListener('collide', (e) => {
             const impactVelocity = Math.abs(e.contact.getImpactVelocityAlongNormal());
             if (impactVelocity > 0.35) {
-              audioEngine.playWoodImpact(Math.min(impactVelocity / 3.5, 1.0));
+              audioEngine.playWoodImpact(Math.min(impactVelocity / 3.4, 1.0));
             }
           });
 
@@ -564,11 +664,21 @@
         }
       }
 
-      initialTopY = TABLE_HEIGHT + NUM_LAYERS * BLOCK_HEIGHT;
+      // Warm-up physics steps so the pre-stacked 48-block tower settles and sleeps completely motionless
+      for (let step = 0; step < 30; step++) {
+        world.step(1 / 120);
+      }
+      for (const b of blocks) {
+        b.body.velocity.set(0, 0, 0);
+        b.body.angularVelocity.set(0, 0, 0);
+        b.body.sleep();
+        b.mesh.position.copy(b.body.position);
+        b.mesh.quaternion.copy(b.body.quaternion);
+      }
     }
 
     // =========================================================================
-    // 6. FLOATING 3D VR HUD PANEL (VISIBLE INSIDE VR HEADSET)
+    // 7. IN-VR 3D DIEGETIC SCOREBOARD & PHYSICAL / PINCHABLE RESET BUTTON
     // =========================================================================
     const vrHudCanvas = document.createElement('canvas');
     vrHudCanvas.width = 512;
@@ -577,260 +687,436 @@
     const vrHudTexture = new THREE.CanvasTexture(vrHudCanvas);
     vrHudTexture.colorSpace = THREE.SRGBColorSpace;
 
-    const vrHudGeo = new THREE.PlaneGeometry(0.42, 0.21);
+    const vrHudGeo = new THREE.PlaneGeometry(0.40, 0.20);
     const vrHudMat = new THREE.MeshBasicMaterial({
       map: vrHudTexture,
       transparent: true,
       side: THREE.DoubleSide
     });
     const vrHudMesh = new THREE.Mesh(vrHudGeo, vrHudMat);
-    vrHudMesh.position.set(-0.46, 1.24, -0.05);
+    vrHudMesh.position.set(TABLE_X - 0.42, TABLE_HEIGHT + 0.34, TABLE_Z + 0.06);
     vrHudMesh.rotation.y = Math.PI / 5;
     scene.add(vrHudMesh);
 
-    // 3D Reset Button inside VR
-    const vrResetGeo = new THREE.BoxGeometry(0.22, 0.065, 0.03);
-    const vrResetMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 });
+    // Physical 3D Reset Button mounted on the front-left edge of the table
+    // Works with: 1) Bare-hand fingertip poke, 2) Bare-hand pinch, 3) Controller trigger/poke
+    const vrResetGeo = new THREE.BoxGeometry(0.18, 0.048, 0.065);
+    const vrResetMat = new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      emissive: 0x78350f,
+      emissiveIntensity: 0.35,
+      roughness: 0.35
+    });
     const vrResetBtnMesh = new THREE.Mesh(vrResetGeo, vrResetMat);
-    vrResetBtnMesh.position.set(-0.46, 1.08, -0.05);
-    vrResetBtnMesh.rotation.y = Math.PI / 5;
+    vrResetBtnMesh.position.set(TABLE_X - 0.32, TABLE_HEIGHT + 0.024, TABLE_Z + 0.40);
+    vrResetBtnMesh.rotation.y = Math.PI / 6;
     vrResetBtnMesh.userData.isResetButton = true;
     scene.add(vrResetBtnMesh);
+
+    // Label on top of the 3D Reset Button
+    const resetLabelCanvas = document.createElement('canvas');
+    resetLabelCanvas.width = 256;
+    resetLabelCanvas.height = 64;
+    const rCtx = resetLabelCanvas.getContext('2d');
+    rCtx.fillStyle = '#b45309';
+    rCtx.fillRect(0, 0, 256, 64);
+    rCtx.fillStyle = '#ffffff';
+    rCtx.font = 'bold 28px Inter, sans-serif';
+    rCtx.textAlign = 'center';
+    rCtx.textBaseline = 'middle';
+    rCtx.fillText('RESET TOWER', 128, 34);
+    const resetLabelTex = new THREE.CanvasTexture(resetLabelCanvas);
+    resetLabelTex.colorSpace = THREE.SRGBColorSpace;
+    const resetLabelPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.17, 0.058),
+      new THREE.MeshBasicMaterial({ map: resetLabelTex })
+    );
+    resetLabelPlane.rotation.x = -Math.PI / 2;
+    resetLabelPlane.position.y = 0.025;
+    vrResetBtnMesh.add(resetLabelPlane);
+
+    let lastResetTriggerTime = 0;
+    function triggerVRResetButton() {
+      const now = performance.now();
+      if (now - lastResetTriggerTime < 650) return;
+      lastResetTriggerTime = now;
+
+      // Tactile button press animation
+      vrResetBtnMesh.position.y = TABLE_HEIGHT + 0.012;
+      setTimeout(() => {
+        vrResetBtnMesh.position.y = TABLE_HEIGHT + 0.024;
+      }, 180);
+
+      buildTower();
+      audioEngine.playWoodImpact(0.85);
+      showToast('Tower Reset!');
+      setTimeout(() => {
+        if (!towerCollapsed) hideToast();
+      }, 1600);
+    }
 
     function drawVRHud() {
       const ctx = vrHudCtx;
       ctx.clearRect(0, 0, 512, 256);
 
-      // Rounded dark card background
-      ctx.fillStyle = 'rgba(24, 20, 18, 0.88)';
+      ctx.fillStyle = 'rgba(20, 16, 14, 0.90)';
       ctx.beginPath();
-      ctx.roundRect(8, 8, 496, 240, 28);
+      ctx.roundRect(8, 8, 496, 240, 26);
       ctx.fill();
 
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
       ctx.lineWidth = 4;
       ctx.stroke();
 
       ctx.fillStyle = '#fde68a';
-      ctx.font = 'bold 30px Inter, sans-serif';
-      ctx.fillText('VR JENGA TOWER', 34, 56);
+      ctx.font = 'bold 28px Inter, sans-serif';
+      ctx.fillText('VR JENGA — HANDS & CONTROLLERS', 28, 52);
 
       ctx.fillStyle = '#fbbf24';
-      ctx.font = 'bold 54px Inter, sans-serif';
-      ctx.fillText(`Stacked: ${score}`, 34, 130);
+      ctx.font = 'bold 52px Inter, sans-serif';
+      ctx.fillText(`Stacked: ${score}`, 28, 122);
 
       ctx.fillStyle = towerCollapsed ? '#f87171' : '#34d399';
-      ctx.font = '600 28px Inter, sans-serif';
-      ctx.fillText(`Status: ${towerCollapsed ? 'COLLAPSED!' : 'STABLE'}`, 34, 185);
+      ctx.font = 'bold 26px Inter, sans-serif';
+      ctx.fillText(`Tower: ${towerCollapsed ? 'COLLAPSED!' : 'STABLE'}`, 28, 174);
 
-      ctx.fillStyle = '#d6d3d1';
+      const handsActive = handStates.some((h) => h && h.visible);
+      ctx.fillStyle = handsActive ? '#6ee7b7' : '#d6d3d1';
       ctx.font = '20px Inter, sans-serif';
-      ctx.fillText('Aim at orange bar below & pull trigger to Reset', 34, 224);
+      ctx.fillText(
+        handsActive
+          ? 'Bare Hands Active: Pinch or Poke Blocks!'
+          : 'Pinch with Hands or Pull Trigger to Grab',
+        28,
+        218
+      );
 
       vrHudTexture.needsUpdate = true;
     }
 
     // =========================================================================
-    // 7. DESKTOP MOUSE + KEYBOARD SPRING GRAB SYSTEM
+    // 8. BARE-HAND TRACKING (XRHandModelFactory + VISIBLE FALLBACK JOINTS + PINCH)
     // =========================================================================
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
+    const handModelFactory = new XRHandModelFactory();
+    const handStates = [null, null];
 
-    let hoveredBlock = null;
-    let desktopGrab = {
-      active: false,
-      block: null,
-      jointBody: new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC }),
-      constraint: null,
-      dragPlane: new THREE.Plane(),
-      grabDistance: 0
-    };
-    world.addBody(desktopGrab.jointBody);
+    const PINCH_START_DIST = 0.032; // 3.2cm pinch engage threshold
+    const PINCH_RELEASE_DIST = 0.045; // 4.5cm hysteresis release threshold
+    const PINCH_GRAB_RADIUS = 0.095; // 9.5cm reach around pinch midpoint
 
-    function getHoveredBlockFromPointer(clientX, clientY) {
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    function setupVRHand(index) {
+      const hand = renderer.xr.getHand(index);
+      scene.add(hand);
 
-      raycaster.setFromCamera(pointer, camera);
-      const meshes = blocks.map((b) => b.mesh);
-      const hits = raycaster.intersectObjects(meshes, false);
-      return hits.length > 0 ? hits[0] : null;
+      // Attach official Three.js articulated hand mesh
+      const handModel = handModelFactory.createHandModel(hand, 'mesh');
+      hand.add(handModel);
+
+      // Guaranteed visible glowing fingertip & wrist markers (works even offline / strict CSP)
+      const thumbTipMarker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.011, 14, 14),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      );
+      const indexTipMarker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.011, 14, 14),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      );
+      const wristMarker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.016, 14, 14),
+        new THREE.MeshBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.7 })
+      );
+      thumbTipMarker.visible = false;
+      indexTipMarker.visible = false;
+      wristMarker.visible = false;
+      scene.add(thumbTipMarker);
+      scene.add(indexTipMarker);
+      scene.add(wristMarker);
+
+      // Pinch midpoint orb (turns bright emerald green when pinching)
+      const pinchOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.014, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.85 })
+      );
+      pinchOrb.visible = false;
+      scene.add(pinchOrb);
+
+      // Kinematic Cannon-es physics colliders for fingertip pushing & palm nudging
+      const indexColliderBody = new CANNON.Body({
+        mass: 0,
+        type: CANNON.Body.KINEMATIC,
+        material: handPhysMat,
+        shape: new CANNON.Sphere(0.014),
+        collisionResponse: true
+      });
+      // Start far away until hand tracking joints become visible
+      indexColliderBody.position.set(0, -10, 0);
+      world.addBody(indexColliderBody);
+
+      const palmColliderBody = new CANNON.Body({
+        mass: 0,
+        type: CANNON.Body.KINEMATIC,
+        material: handPhysMat,
+        shape: new CANNON.Sphere(0.036),
+        collisionResponse: true
+      });
+      palmColliderBody.position.set(0, -10, 0);
+      world.addBody(palmColliderBody);
+
+      // Kinematic anchor body for damped PointToPointConstraint pinch grabbing
+      const pinchAnchorBody = new CANNON.Body({
+        mass: 0,
+        type: CANNON.Body.KINEMATIC
+      });
+      world.addBody(pinchAnchorBody);
+
+      const state = {
+        index,
+        hand,
+        thumbTipMarker,
+        indexTipMarker,
+        wristMarker,
+        pinchOrb,
+        indexColliderBody,
+        palmColliderBody,
+        pinchAnchorBody,
+        isPinching: false,
+        grabbedBlock: null,
+        hoveredBlock: null,
+        constraint: null,
+        visible: false,
+        prevIndexPos: new THREE.Vector3(),
+        prevPalmPos: new THREE.Vector3()
+      };
+
+      hand.addEventListener('connected', () => {
+        state.visible = true;
+        drawVRHud();
+      });
+
+      hand.addEventListener('disconnected', () => {
+        state.visible = false;
+        thumbTipMarker.visible = false;
+        indexTipMarker.visible = false;
+        wristMarker.visible = false;
+        pinchOrb.visible = false;
+        indexColliderBody.position.set(0, -10, 0);
+        palmColliderBody.position.set(0, -10, 0);
+        releaseHandPinch(index);
+        drawVRHud();
+      });
+
+      handStates[index] = state;
     }
 
-    function updateBlockHighlights() {
-      const vr0Block = vrControllers[0]?.grabbedBlock;
-      const vr1Block = vrControllers[1]?.grabbedBlock;
-      const vr0Hover = vrControllers[0]?.hoveredBlock;
-      const vr1Hover = vrControllers[1]?.hoveredBlock;
+    function findClosestBlockToPoint(point, maxDist) {
+      let bestBlock = null;
+      let bestDist = maxDist;
+      const closestSurfacePt = new THREE.Vector3();
+      const tempLocal = new THREE.Vector3();
+      const tempWorld = new THREE.Vector3();
+
+      const halfL = BLOCK_LENGTH / 2;
+      const halfH = BLOCK_HEIGHT / 2;
+      const halfW = BLOCK_WIDTH / 2;
 
       for (const b of blocks) {
-        if (desktopGrab.block === b || vr0Block === b || vr1Block === b) {
-          if (b.mesh.material !== grabbedMaterial) b.mesh.material = grabbedMaterial;
-        } else if (hoveredBlock === b || vr0Hover === b || vr1Hover === b) {
-          if (b.mesh.material !== hoverMaterial) b.mesh.material = hoverMaterial;
+        // Transform world pinch point into block's local box space to get exact surface distance
+        tempLocal.copy(point);
+        b.mesh.worldToLocal(tempLocal);
+
+        const clampedX = Math.max(-halfL, Math.min(halfL, tempLocal.x));
+        const clampedY = Math.max(-halfH, Math.min(halfH, tempLocal.y));
+        const clampedZ = Math.max(-halfW, Math.min(halfW, tempLocal.z));
+
+        tempWorld.set(clampedX, clampedY, clampedZ);
+        b.mesh.localToWorld(tempWorld);
+
+        const dist = point.distanceTo(tempWorld);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestBlock = b;
+          closestSurfacePt.copy(tempWorld);
+        }
+      }
+
+      return bestBlock ? { block: bestBlock, surfacePoint: closestSurfacePt, distance: bestDist } : null;
+    }
+
+    function releaseHandPinch(index) {
+      const state = handStates[index];
+      if (!state) return;
+      if (state.constraint) {
+        world.removeConstraint(state.constraint);
+        state.constraint = null;
+      }
+      state.grabbedBlock = null;
+      state.isPinching = false;
+      state.pinchOrb.visible = false;
+      updateBlockHighlights();
+    }
+
+    const tempThumbPos = new THREE.Vector3();
+    const tempIndexPos = new THREE.Vector3();
+    const tempWristPos = new THREE.Vector3();
+    const tempPalmPos = new THREE.Vector3();
+    const tempPinchMid = new THREE.Vector3();
+
+    function updateVRHands(dt) {
+      for (const state of handStates) {
+        if (!state || !state.hand) continue;
+
+        const joints = state.hand.joints;
+        const thumbTip = joints ? joints['thumb-tip'] : null;
+        const indexTip = joints ? joints['index-finger-tip'] : null;
+        const wrist = joints ? joints['wrist'] : null;
+        const middleMeta = joints ? joints['middle-finger-metacarpal'] : null;
+
+        if (!thumbTip || !indexTip || !thumbTip.visible || !indexTip.visible) {
+          state.thumbTipMarker.visible = false;
+          state.indexTipMarker.visible = false;
+          state.wristMarker.visible = false;
+          state.pinchOrb.visible = false;
+          state.indexColliderBody.position.set(0, -10, 0);
+          state.palmColliderBody.position.set(0, -10, 0);
+          continue;
+        }
+
+        state.visible = true;
+        thumbTip.getWorldPosition(tempThumbPos);
+        indexTip.getWorldPosition(tempIndexPos);
+
+        state.thumbTipMarker.position.copy(tempThumbPos);
+        state.thumbTipMarker.visible = true;
+        state.indexTipMarker.position.copy(tempIndexPos);
+        state.indexTipMarker.visible = true;
+
+        if (wrist && wrist.visible) {
+          wrist.getWorldPosition(tempWristPos);
+          state.wristMarker.position.copy(tempWristPos);
+          state.wristMarker.visible = true;
+        }
+
+        // Update kinematic index fingertip collider velocity & position for physical poking/pushing
+        if (dt > 0) {
+          state.indexColliderBody.velocity.set(
+            (tempIndexPos.x - state.prevIndexPos.x) / dt,
+            (tempIndexPos.y - state.prevIndexPos.y) / dt,
+            (tempIndexPos.z - state.prevIndexPos.z) / dt
+          );
+        }
+        state.indexColliderBody.position.set(tempIndexPos.x, tempIndexPos.y, tempIndexPos.z);
+        state.prevIndexPos.copy(tempIndexPos);
+
+        // Update palm collider if metacarpal joint is available
+        if (middleMeta && middleMeta.visible) {
+          middleMeta.getWorldPosition(tempPalmPos);
+          if (dt > 0) {
+            state.palmColliderBody.velocity.set(
+              (tempPalmPos.x - state.prevPalmPos.x) / dt,
+              (tempPalmPos.y - state.prevPalmPos.y) / dt,
+              (tempPalmPos.z - state.prevPalmPos.z) / dt
+            );
+          }
+          state.palmColliderBody.position.set(tempPalmPos.x, tempPalmPos.y, tempPalmPos.z);
+          state.prevPalmPos.copy(tempPalmPos);
+        }
+
+        // Check if index fingertip physically pokes the 3D Reset Button on the table
+        if (tempIndexPos.distanceTo(vrResetBtnMesh.position) < 0.085) {
+          triggerVRResetButton();
+        }
+
+        // Compute Pinch Distance & Midpoint
+        const pinchDist = tempThumbPos.distanceTo(tempIndexPos);
+        tempPinchMid.addVectors(tempThumbPos, tempIndexPos).multiplyScalar(0.5);
+
+        if (!state.isPinching && pinchDist < PINCH_START_DIST) {
+          // Engage Pinch!
+          state.isPinching = true;
+          state.pinchOrb.position.copy(tempPinchMid);
+          state.pinchOrb.visible = true;
+
+          // Check if pinching the 3D Reset Button
+          if (tempPinchMid.distanceTo(vrResetBtnMesh.position) < 0.11) {
+            triggerVRResetButton();
+          } else {
+            const match = findClosestBlockToPoint(tempPinchMid, PINCH_GRAB_RADIUS);
+            if (match) {
+              audioEngine.init();
+              for (const b of blocks) b.body.wakeUp();
+
+              state.grabbedBlock = match.block;
+              state.pinchAnchorBody.position.set(tempPinchMid.x, tempPinchMid.y, tempPinchMid.z);
+
+              const localPivot = match.block.body.pointToLocalFrame(
+                new CANNON.Vec3(match.surfacePoint.x, match.surfacePoint.y, match.surfacePoint.z)
+              );
+
+              state.constraint = new CANNON.PointToPointConstraint(
+                match.block.body,
+                localPivot,
+                state.pinchAnchorBody,
+                new CANNON.Vec3(0, 0, 0),
+                15
+              );
+              world.addConstraint(state.constraint);
+              audioEngine.playWoodImpact(0.35);
+            }
+          }
+        } else if (state.isPinching && pinchDist > PINCH_RELEASE_DIST) {
+          // Release Pinch
+          releaseHandPinch(state.index);
+        } else if (state.isPinching) {
+          // Maintain Pinch Grab
+          state.pinchOrb.position.copy(tempPinchMid);
+          state.pinchOrb.visible = true;
+
+          if (state.grabbedBlock) {
+            const clampedY = Math.max(tempPinchMid.y, TABLE_HEIGHT + BLOCK_HEIGHT * 0.45);
+            state.pinchAnchorBody.position.set(tempPinchMid.x, clampedY, tempPinchMid.z);
+            audioEngine.playWoodSlide(0.4);
+          }
         } else {
-          if (b.mesh.material !== b.baseMat) b.mesh.material = b.baseMat;
+          // Hover highlight when hand approaches a block
+          const hoverMatch = findClosestBlockToPoint(tempPinchMid, PINCH_GRAB_RADIUS * 0.85);
+          state.hoveredBlock = hoverMatch ? hoverMatch.block : null;
         }
       }
     }
 
-    function startDesktopGrab(hit) {
-      audioEngine.init();
-      const block = hit.object.userData.blockRecord;
-      if (!block) return;
-
-      // Wake up all blocks gently so physics responds immediately
-      for (const b of blocks) b.body.wakeUp();
-
-      desktopGrab.active = true;
-      desktopGrab.block = block;
-      controls.enabled = false;
-
-      const hitPoint = hit.point;
-      desktopGrab.jointBody.position.set(hitPoint.x, hitPoint.y, hitPoint.z);
-
-      // Create plane facing camera through hit point for intuitive 3D dragging
-      const camDir = new THREE.Vector3();
-      camera.getWorldDirection(camDir);
-      desktopGrab.dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), hitPoint);
-
-      // Local pivot on the block body
-      const worldPoint = new CANNON.Vec3(hitPoint.x, hitPoint.y, hitPoint.z);
-      const localPivot = block.body.pointToLocalFrame(worldPoint);
-
-      // Point-to-point spring-like constraint for smooth sliding
-      desktopGrab.constraint = new CANNON.PointToPointConstraint(
-        block.body,
-        localPivot,
-        desktopGrab.jointBody,
-        new CANNON.Vec3(0, 0, 0),
-        14 // Max force tuned so player can slide blocks smoothly without exploding the tower
-      );
-      world.addConstraint(desktopGrab.constraint);
-      updateBlockHighlights();
-    }
-
-    function moveDesktopGrab(clientX, clientY) {
-      if (!desktopGrab.active) return;
-
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-
-      raycaster.setFromCamera(pointer, camera);
-      const intersectPoint = new THREE.Vector3();
-      if (raycaster.ray.intersectPlane(desktopGrab.dragPlane, intersectPoint)) {
-        // Prevent dragging block below table surface
-        intersectPoint.y = Math.max(intersectPoint.y, TABLE_HEIGHT + BLOCK_HEIGHT * 0.45);
-        desktopGrab.jointBody.position.set(intersectPoint.x, intersectPoint.y, intersectPoint.z);
-        audioEngine.playWoodSlide(0.4);
-      }
-    }
-
-    function releaseDesktopGrab() {
-      if (!desktopGrab.active) return;
-      if (desktopGrab.constraint) {
-        world.removeConstraint(desktopGrab.constraint);
-        desktopGrab.constraint = null;
-      }
-      desktopGrab.active = false;
-      desktopGrab.block = null;
-      controls.enabled = true;
-      updateBlockHighlights();
-    }
-
-    // Mouse / Pointer Event Listeners
-    renderer.domElement.addEventListener('pointermove', (e) => {
-      if (renderer.xr.isPresenting) return;
-      if (desktopGrab.active) {
-        moveDesktopGrab(e.clientX, e.clientY);
-      } else {
-        const hit = getHoveredBlockFromPointer(e.clientX, e.clientY);
-        hoveredBlock = hit ? hit.object.userData.blockRecord : null;
-        renderer.domElement.style.cursor = hoveredBlock ? 'grab' : 'default';
-        updateBlockHighlights();
-      }
-    });
-
-    renderer.domElement.addEventListener('pointerdown', (e) => {
-      if (renderer.xr.isPresenting) return;
-      if (e.button !== 0) return; // Only Left-Click grabs blocks; Right-Click orbits
-      const hit = getHoveredBlockFromPointer(e.clientX, e.clientY);
-      if (hit) {
-        renderer.domElement.style.cursor = 'grabbing';
-        startDesktopGrab(hit);
-      }
-    });
-
-    window.addEventListener('pointerup', () => {
-      if (desktopGrab.active) {
-        releaseDesktopGrab();
-        renderer.domElement.style.cursor = hoveredBlock ? 'grab' : 'default';
-      }
-    });
-
-    // Scroll wheel or W/S keys push/pull grabbed block toward/away from camera!
-    window.addEventListener('wheel', (e) => {
-      if (!desktopGrab.active) return;
-      const camDir = new THREE.Vector3();
-      camera.getWorldDirection(camDir);
-      const delta = e.deltaY * 0.00035;
-      desktopGrab.dragPlane.constant -= delta;
-      desktopGrab.jointBody.position.x += camDir.x * delta;
-      desktopGrab.jointBody.position.y += camDir.y * delta;
-      desktopGrab.jointBody.position.z += camDir.z * delta;
-    }, { passive: true });
-
-    window.addEventListener('keydown', (e) => {
-      if (!desktopGrab.active) return;
-      const camDir = new THREE.Vector3();
-      camera.getWorldDirection(camDir);
-      const step = 0.018;
-      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
-        desktopGrab.dragPlane.constant -= step;
-        desktopGrab.jointBody.position.x += camDir.x * step;
-        desktopGrab.jointBody.position.z += camDir.z * step;
-      } else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') {
-        desktopGrab.dragPlane.constant += step;
-        desktopGrab.jointBody.position.x -= camDir.x * step;
-        desktopGrab.jointBody.position.z -= camDir.z * step;
-      }
-    });
+    setupVRHand(0);
+    setupVRHand(1);
 
     // =========================================================================
-    // 8. WEBXR VR CONTROLLERS, RAYCASTING & SPRING GRABBING
+    // 9. VR CONTROLLERS (RAYCAST + DIRECT TOUCH + THUMBSTICK PUSH/PULL)
     // =========================================================================
     const controllerModelFactory = new XRControllerModelFactory();
-    const vrControllers = [];
+    const vrControllers = [null, null];
 
     function setupVRController(index) {
       const controller = renderer.xr.getController(index);
-      playerRig.add(controller);
+      scene.add(controller);
 
-      // Visible laser ray line
       const lineGeo = new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(0, 0, -1)
       ]);
       const lineMat = new THREE.LineBasicMaterial({ color: 0xfbbf24 });
       const rayLine = new THREE.Line(lineGeo, lineMat);
-      rayLine.scale.z = 1.5;
+      rayLine.scale.z = 1.4;
       controller.add(rayLine);
 
-      // Small tip sphere at intersection
-      const tipGeo = new THREE.SphereGeometry(0.008, 12, 12);
-      const tipMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
-      const tipMesh = new THREE.Mesh(tipGeo, tipMat);
+      const tipMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.008, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0x34d399 })
+      );
       tipMesh.visible = false;
       scene.add(tipMesh);
 
-      // Controller 3D grip model
       const grip = renderer.xr.getControllerGrip(index);
       grip.add(controllerModelFactory.createControllerModel(grip));
-      playerRig.add(grip);
+      scene.add(grip);
 
-      // Kinematic anchor body in Cannon-es for spring attachment
       const anchorBody = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC });
       world.addBody(anchorBody);
 
@@ -840,21 +1126,39 @@
         rayLine,
         tipMesh,
         anchorBody,
+        inputSource: null,
         grabbedBlock: null,
         hoveredBlock: null,
         constraint: null,
         grabDistance: 0
       };
 
+      controller.addEventListener('connected', (event) => {
+        state.inputSource = event.data;
+        // Hide controller ray automatically if user switches to bare hands
+        if (event.data && event.data.hand) {
+          rayLine.visible = false;
+          tipMesh.visible = false;
+        } else {
+          rayLine.visible = true;
+        }
+      });
+
+      controller.addEventListener('disconnected', () => {
+        state.inputSource = null;
+        tipMesh.visible = false;
+        releaseVRGrab(index);
+      });
+
       const onSelectStart = () => {
+        if (state.inputSource && state.inputSource.hand) return; // Handled by bare-hand pinch
         audioEngine.init();
+
         const hit = intersectVRController(state);
         if (!hit) return;
 
-        // Check if player triggered the 3D VR Reset Button
         if (hit.object.userData.isResetButton) {
-          buildTower();
-          audioEngine.playWoodImpact(0.8);
+          triggerVRResetButton();
           return;
         }
 
@@ -875,7 +1179,7 @@
           localPivot,
           state.anchorBody,
           new CANNON.Vec3(0, 0, 0),
-          14
+          15
         );
         world.addConstraint(state.constraint);
         updateBlockHighlights();
@@ -917,12 +1221,29 @@
       return hits.length > 0 ? hits[0] : null;
     }
 
-    function updateVRControllers() {
+    function updateVRControllers(dt) {
       for (const state of vrControllers) {
         if (!state) continue;
 
+        // If this inputSource is a bare hand, hide controller laser
+        if (state.inputSource && state.inputSource.hand) {
+          state.rayLine.visible = false;
+          state.tipMesh.visible = false;
+          state.hoveredBlock = null;
+          continue;
+        }
+
+        state.rayLine.visible = true;
+
         if (state.grabbedBlock) {
-          // Move kinematic anchor along controller's pointing ray at preserved grabDistance
+          // Support thumbstick Y-axis push/pull while holding a block in VR!
+          if (state.inputSource && state.inputSource.gamepad && state.inputSource.gamepad.axes.length >= 4) {
+            const stickY = state.inputSource.gamepad.axes[3];
+            if (Math.abs(stickY) > 0.15) {
+              state.grabDistance = Math.max(0.12, Math.min(1.5, state.grabDistance - stickY * dt * 0.65));
+            }
+          }
+
           tempMatrix.identity().extractRotation(state.controller.matrixWorld);
           const origin = new THREE.Vector3().setFromMatrixPosition(state.controller.matrixWorld);
           const dir = new THREE.Vector3(0, 0, -1).applyMatrix4(tempMatrix);
@@ -942,35 +1263,196 @@
             state.tipMesh.visible = true;
             state.hoveredBlock = hit.object.userData.blockRecord || null;
           } else {
-            state.rayLine.scale.z = 1.5;
+            state.rayLine.scale.z = 1.4;
             state.tipMesh.visible = false;
             state.hoveredBlock = null;
           }
         }
-      }
-      if (renderer.xr.isPresenting) {
-        updateBlockHighlights();
       }
     }
 
     setupVRController(0);
     setupVRController(1);
 
-    // Track XR session transitions
-    const vrBadge = document.getElementById('vr-badge');
-    renderer.xr.addEventListener('sessionstart', () => {
-      vrBadge.textContent = 'VR Active';
-      vrBadge.classList.replace('text-amber-300', 'text-emerald-300');
+    // =========================================================================
+    // 10. DESKTOP MOUSE + KEYBOARD SPRING GRAB SYSTEM (NON-VR FALLBACK)
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    let hoveredBlock = null;
+    const desktopGrab = {
+      active: false,
+      block: null,
+      jointBody: new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC }),
+      constraint: null,
+      dragPlane: new THREE.Plane()
+    };
+    world.addBody(desktopGrab.jointBody);
+
+    function getHoveredBlockFromPointer(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const meshes = blocks.map((b) => b.mesh);
+      const hits = raycaster.intersectObjects(meshes, false);
+      return hits.length > 0 ? hits[0] : null;
+    }
+
+    function updateBlockHighlights() {
+      const vr0Block = vrControllers[0]?.grabbedBlock;
+      const vr1Block = vrControllers[1]?.grabbedBlock;
+      const hand0Block = handStates[0]?.grabbedBlock;
+      const hand1Block = handStates[1]?.grabbedBlock;
+
+      const vr0Hover = vrControllers[0]?.hoveredBlock;
+      const vr1Hover = vrControllers[1]?.hoveredBlock;
+      const hand0Hover = handStates[0]?.hoveredBlock;
+      const hand1Hover = handStates[1]?.hoveredBlock;
+
+      for (const b of blocks) {
+        if (
+          desktopGrab.block === b ||
+          vr0Block === b ||
+          vr1Block === b ||
+          hand0Block === b ||
+          hand1Block === b
+        ) {
+          if (b.mesh.material !== grabbedMaterial) b.mesh.material = grabbedMaterial;
+        } else if (
+          hoveredBlock === b ||
+          vr0Hover === b ||
+          vr1Hover === b ||
+          hand0Hover === b ||
+          hand1Hover === b
+        ) {
+          if (b.mesh.material !== hoverMaterial) b.mesh.material = hoverMaterial;
+        } else {
+          if (b.mesh.material !== b.baseMat) b.mesh.material = b.baseMat;
+        }
+      }
+    }
+
+    function startDesktopGrab(hit) {
+      audioEngine.init();
+      const block = hit.object.userData.blockRecord;
+      if (!block) return;
+
+      for (const b of blocks) b.body.wakeUp();
+
+      desktopGrab.active = true;
+      desktopGrab.block = block;
+      controls.enabled = false;
+
+      const hitPoint = hit.point;
+      desktopGrab.jointBody.position.set(hitPoint.x, hitPoint.y, hitPoint.z);
+
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      desktopGrab.dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), hitPoint);
+
+      const worldPoint = new CANNON.Vec3(hitPoint.x, hitPoint.y, hitPoint.z);
+      const localPivot = block.body.pointToLocalFrame(worldPoint);
+
+      desktopGrab.constraint = new CANNON.PointToPointConstraint(
+        block.body,
+        localPivot,
+        desktopGrab.jointBody,
+        new CANNON.Vec3(0, 0, 0),
+        14
+      );
+      world.addConstraint(desktopGrab.constraint);
+      updateBlockHighlights();
+    }
+
+    function moveDesktopGrab(clientX, clientY) {
+      if (!desktopGrab.active) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const intersectPoint = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(desktopGrab.dragPlane, intersectPoint)) {
+        intersectPoint.y = Math.max(intersectPoint.y, TABLE_HEIGHT + BLOCK_HEIGHT * 0.45);
+        desktopGrab.jointBody.position.set(intersectPoint.x, intersectPoint.y, intersectPoint.z);
+        audioEngine.playWoodSlide(0.4);
+      }
+    }
+
+    function releaseDesktopGrab() {
+      if (!desktopGrab.active) return;
+      if (desktopGrab.constraint) {
+        world.removeConstraint(desktopGrab.constraint);
+        desktopGrab.constraint = null;
+      }
+      desktopGrab.active = false;
+      desktopGrab.block = null;
+      controls.enabled = true;
+      updateBlockHighlights();
+    }
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (renderer.xr.isPresenting) return;
+      if (desktopGrab.active) {
+        moveDesktopGrab(e.clientX, e.clientY);
+      } else {
+        const hit = getHoveredBlockFromPointer(e.clientX, e.clientY);
+        hoveredBlock = hit ? hit.object.userData.blockRecord : null;
+        renderer.domElement.style.cursor = hoveredBlock ? 'grab' : 'default';
+        updateBlockHighlights();
+      }
     });
-    renderer.xr.addEventListener('sessionend', () => {
-      vrBadge.textContent = 'Desktop Mode';
-      vrBadge.classList.replace('text-emerald-300', 'text-amber-300');
-      releaseVRGrab(0);
-      releaseVRGrab(1);
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (renderer.xr.isPresenting) return;
+      if (e.button !== 0) return;
+      const hit = getHoveredBlockFromPointer(e.clientX, e.clientY);
+      if (hit) {
+        renderer.domElement.style.cursor = 'grabbing';
+        startDesktopGrab(hit);
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (desktopGrab.active) {
+        releaseDesktopGrab();
+        renderer.domElement.style.cursor = hoveredBlock ? 'grab' : 'default';
+      }
+    });
+
+    window.addEventListener('wheel', (e) => {
+      if (!desktopGrab.active) return;
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      const delta = e.deltaY * 0.00035;
+      desktopGrab.dragPlane.constant -= delta;
+      desktopGrab.jointBody.position.x += camDir.x * delta;
+      desktopGrab.jointBody.position.y += camDir.y * delta;
+      desktopGrab.jointBody.position.z += camDir.z * delta;
+    }, { passive: true });
+
+    window.addEventListener('keydown', (e) => {
+      if (!desktopGrab.active) return;
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      const step = 0.018;
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
+        desktopGrab.dragPlane.constant -= step;
+        desktopGrab.jointBody.position.x += camDir.x * step;
+        desktopGrab.jointBody.position.z += camDir.z * step;
+      } else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') {
+        desktopGrab.dragPlane.constant += step;
+        desktopGrab.jointBody.position.x -= camDir.x * step;
+        desktopGrab.jointBody.position.z -= camDir.z * step;
+      }
     });
 
     // =========================================================================
-    // 9. GAMEPLAY RULES: SCORING, STABILITY & COLLAPSE DETECTION
+    // 11. GAMEPLAY SCORING & COLLAPSE DETECTION
     // =========================================================================
     const scoreDisplay = document.getElementById('score-display');
     const statusDisplay = document.getElementById('status-display');
@@ -989,10 +1471,10 @@
       scoreDisplay.textContent = score;
       if (towerCollapsed) {
         statusDisplay.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-rose-500"></span> Collapsed`;
-        statusDisplay.className = 'text-sm sm:text-base font-semibold text-rose-400 mt-1 flex items-center gap-1.5';
+        statusDisplay.className = 'text-sm sm:text-base font-bold text-rose-400 mt-1 flex items-center gap-1.5';
       } else {
         statusDisplay.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span> Stable`;
-        statusDisplay.className = 'text-sm sm:text-base font-semibold text-emerald-400 mt-1 flex items-center gap-1.5';
+        statusDisplay.className = 'text-sm sm:text-base font-bold text-emerald-400 mt-1 flex items-center gap-1.5';
       }
       drawVRHud();
     }
@@ -1005,51 +1487,53 @@
 
       for (const b of blocks) {
         const pos = b.body.position;
-        const radialDist = Math.hypot(pos.x, pos.z);
+        const radialDist = Math.hypot(pos.x - TABLE_X, pos.z - TABLE_Z);
 
-        // Check if block was pulled out of the tower core
         if (!b.wasExtracted && radialDist > 0.16 && b.layer < NUM_LAYERS - 1) {
           b.wasExtracted = true;
         }
 
-        // Check if an extracted block has been placed cleanly near/on top of the tower
         const isGrabbed =
           desktopGrab.block === b ||
           vrControllers[0]?.grabbedBlock === b ||
-          vrControllers[1]?.grabbedBlock === b;
+          vrControllers[1]?.grabbedBlock === b ||
+          handStates[0]?.grabbedBlock === b ||
+          handStates[1]?.grabbedBlock === b;
 
-        if (b.wasExtracted && !b.scored && !isGrabbed && radialDist < 0.14 && pos.y >= currentHighestY - BLOCK_HEIGHT * 0.5) {
+        if (
+          b.wasExtracted &&
+          !b.scored &&
+          !isGrabbed &&
+          radialDist < 0.14 &&
+          pos.y >= currentHighestY - BLOCK_HEIGHT * 0.5
+        ) {
           b.scored = true;
           score += 1;
           updateHUD();
-          showToast(`Nice move! +1 Block Stacked (${score})`);
+          showToast(`Block Stacked! (+1 Score: ${score})`);
           setTimeout(() => {
             if (!towerCollapsed) hideToast();
           }, 2200);
         }
 
-        // Track highest stable block
         if (radialDist < 0.18 && pos.y > currentHighestY) {
           currentHighestY = pos.y;
         }
 
-        // Check if block fell onto the table surface or off the table
-        // Ignore the bottom layer (layer 0) which naturally rests on TABLE_HEIGHT
         if (b.layer > 0 && pos.y < TABLE_HEIGHT + BLOCK_HEIGHT * 0.72) {
           fallenCount++;
         }
       }
 
-      // If 3 or more upper blocks hit the table, the tower has collapsed
       if (fallenCount >= 3) {
         towerCollapsed = true;
         updateHUD();
-        showToast('Tower Collapsed! Click "Reset Tower" to play again.');
+        showToast('Tower Collapsed! Press Reset Tower to play again.');
       }
     }
 
     // =========================================================================
-    // 10. UI BUTTON HANDLERS & RESIZE HANDLING
+    // 12. UI BUTTON LISTENERS & MAIN RENDER LOOP
     // =========================================================================
     document.getElementById('reset-btn').addEventListener('click', () => {
       audioEngine.init();
@@ -1080,9 +1564,6 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // =========================================================================
-    // 11. MAIN SIMULATION & RENDER LOOP
-    // =========================================================================
     let lastTime = performance.now();
     let frameCounter = 0;
 
@@ -1091,17 +1572,17 @@
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
-      // Step physics with substeps for rock-solid stacking stability
       world.step(1 / 60, dt, 4);
 
-      // Sync Three.js meshes with Cannon-es rigid bodies
       for (const b of blocks) {
         b.mesh.position.copy(b.body.position);
         b.mesh.quaternion.copy(b.body.quaternion);
       }
 
       if (renderer.xr.isPresenting) {
-        updateVRControllers();
+        updateVRHands(dt);
+        updateVRControllers(dt);
+        updateBlockHighlights();
       } else {
         controls.update();
       }
